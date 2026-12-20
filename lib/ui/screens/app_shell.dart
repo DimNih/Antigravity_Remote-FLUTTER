@@ -143,20 +143,20 @@ class _AppShellState extends State<AppShell> {
           appBar: _tab == 0
               ? null
               : AppBar(
-                  title: Row(
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: p.accent,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(_titles[_tab]),
-                    ],
+            title: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: Image.asset(
+                    'assets/logo.png',
+                    width: 24,
+                    height: 24,
                   ),
+                ),
+                const SizedBox(width: 10),
+                Text(_titles[_tab]),
+              ],
+            ),
                   bottom: PreferredSize(
                     preferredSize: const Size.fromHeight(1),
                     child: Divider(height: 1, color: p.border),

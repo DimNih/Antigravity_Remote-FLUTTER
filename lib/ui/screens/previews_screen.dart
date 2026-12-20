@@ -6,6 +6,7 @@ import '../../core/theme.dart';
 import '../../models/antigravity_models.dart';
 import '../../providers/remote_controller.dart';
 import '../widgets/pulse_dot.dart';
+import '../widgets/responsive_frame.dart';
 
 Future<void> openPreviewUrl(BuildContext context, String rawUrl) async {
   final uri = Uri.tryParse(rawUrl);
@@ -109,11 +110,16 @@ class PreviewsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final previews = controller.previews;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final hPad = ResponsiveFrame.horizontalPadding(screenWidth);
+    final useTwoCols = screenWidth >= 780;
+
     return RefreshIndicator(
       onRefresh: controller.refreshSessions,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-        children: [
+      child: ResponsiveFrame(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 96),
+          children: [
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -214,27 +220,71 @@ class PreviewsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          for (final prev in previews) ...[
-            _PreviewListCard(
-              preview: prev,
-              resolvedUrl: controller.resolvePreviewUrl(prev),
-              onOpen: () => openPreviewUrl(
-                context,
-                controller.resolvePreviewUrl(prev),
-              ),
-              onCopy: () {
-                Clipboard.setData(
-                  ClipboardData(text: controller.resolvePreviewUrl(prev)),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (!useTwoCols) {
+                return Column(
+                  children: [
+                    for (final prev in previews) ...[
+                      _PreviewListCard(
+                        preview: prev,
+                        resolvedUrl: controller.resolvePreviewUrl(prev),
+                        onOpen: () => openPreviewUrl(
+                          context,
+                          controller.resolvePreviewUrl(prev),
+                        ),
+                        onCopy: () {
+                          Clipboard.setData(
+                            ClipboardData(
+                              text: controller.resolvePreviewUrl(prev),
+                            ),
+                          );
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Preview URL copied')),
+                          );
+                        },
+                        onStar: () => controller.togglePreviewStar(prev.id),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                  ],
                 );
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Preview URL copied')),
-                );
-              },
-              onStar: () => controller.togglePreviewStar(prev.id),
-            ),
-            const SizedBox(height: 10),
-          ],
+              }
+              const gap = 12.0;
+              final itemW = (constraints.maxWidth - gap) / 2;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final prev in previews)
+                    SizedBox(
+                      width: itemW,
+                      child: _PreviewListCard(
+                        preview: prev,
+                        resolvedUrl: controller.resolvePreviewUrl(prev),
+                        onOpen: () => openPreviewUrl(
+                          context,
+                          controller.resolvePreviewUrl(prev),
+                        ),
+                        onCopy: () {
+                          Clipboard.setData(
+                            ClipboardData(
+                              text: controller.resolvePreviewUrl(prev),
+                            ),
+                          );
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Preview URL copied')),
+                          );
+                        },
+                        onStar: () => controller.togglePreviewStar(prev.id),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
         ],
+        ),
       ),
     );
   }

@@ -1,6 +1,9 @@
 <div align="center">
   <img src="docs/banner.jpg" alt="Antigravity Remote Banner" width="100%" />
 
+  <br />
+  <br />
+  <img src="docs/logo.png" alt="Antigravity Remote Logo" width="84" />
   <h1>Antigravity Remote — Desktop, IDE &amp; Mobile</h1>
   <p>
     Open-source cross-platform Flutter client &amp; zero-dependency companion bridge to remotely monitor and control

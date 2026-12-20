@@ -5,6 +5,7 @@ import '../../core/theme.dart';
 import '../../models/antigravity_models.dart';
 import '../../providers/remote_controller.dart';
 import '../widgets/pulse_dot.dart';
+import '../widgets/responsive_frame.dart';
 import '../widgets/session_row.dart';
 import 'previews_screen.dart';
 
@@ -63,25 +64,26 @@ class _InboxScreenState extends State<InboxScreen> {
         )
         .toList();
 
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final hPad = ResponsiveFrame.horizontalPadding(screenWidth);
+    final isWideHero = screenWidth >= 780;
+
     return RefreshIndicator(
       onRefresh: c.refreshSessions,
       color: p.accent,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
-        children: [
-          // 1. Greeting header with amber avatar + live sync pulse
+      child: ResponsiveFrame(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 96),
+          children: [
+          // 1. Greeting header with custom Antigravity Remote logo + live sync pulse
           Row(
             children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: p.amber,
-                child: const Text(
-                  'D',
-                  style: TextStyle(
-                    color: Color(0xFF0F172A),
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
-                  ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(11),
+                child: Image.asset(
+                  'assets/logo.png',
+                  width: 40,
+                  height: 40,
                 ),
               ),
               const SizedBox(width: 12),
@@ -274,49 +276,90 @@ class _InboxScreenState extends State<InboxScreen> {
           ),
           const SizedBox(height: 12),
 
-          // 5. Peeking horizontal hero carousel
-          SizedBox(
-            height: 142,
-            child: PageView(
-              controller: _heroCtrl,
-              padEnds: false,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 10),
-                  child: _HeroCard(
-                    gradient: [p.accent, const Color(0xFF047857)],
-                    badge: c.runningCount > 0 ? 'LIVE EXECUTION' : 'READY',
-                    title: active.isNotEmpty
-                        ? active.first.title
-                        : 'Launch a new agent task',
-                    subtitle: active.isNotEmpty
-                        ? 'Elapsed ${Formatters.elapsed(active.first.elapsed)} · ${active.first.project}'
-                        : 'Dispatch prompts to Desktop or IDE hosts',
-                    ctaLabel: active.isNotEmpty ? 'Inspect Live' : 'New Task',
-                    onTap: () {
-                      if (active.isNotEmpty) {
-                        widget.onOpenSession(active.first);
-                      } else {
-                        widget.onNewTask();
-                      }
-                    },
+          // 5. Responsive hero cards (2-column on wide screens, peeking carousel on mobile)
+          if (isWideHero)
+            SizedBox(
+              height: 144,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _HeroCard(
+                      gradient: [p.accent, const Color(0xFF047857)],
+                      badge: c.runningCount > 0 ? 'LIVE EXECUTION' : 'READY',
+                      title: active.isNotEmpty
+                          ? active.first.title
+                          : 'Launch a new agent task',
+                      subtitle: active.isNotEmpty
+                          ? 'Elapsed ${Formatters.elapsed(active.first.elapsed)} · ${active.first.project}'
+                          : 'Dispatch prompts to Desktop or IDE hosts',
+                      ctaLabel: active.isNotEmpty ? 'Inspect Live' : 'New Task',
+                      onTap: () {
+                        if (active.isNotEmpty) {
+                          widget.onOpenSession(active.first);
+                        } else {
+                          widget.onNewTask();
+                        }
+                      },
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(right: 10),
-                  child: _HeroCard(
-                    gradient: [p.brand, const Color(0xFF3730A3)],
-                    badge: 'REMOTE PREVIEW',
-                    title: 'Open Web & API on Phone',
-                    subtitle:
-                        '${c.previews.length} live servers ready to launch instantly',
-                    ctaLabel: 'Open Previews',
-                    onTap: widget.onOpenPreviews,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _HeroCard(
+                      gradient: [p.brand, const Color(0xFF3730A3)],
+                      badge: 'REMOTE PREVIEW',
+                      title: 'Open Web & API on Phone',
+                      subtitle:
+                          '${c.previews.length} live servers ready to launch instantly',
+                      ctaLabel: 'Open Previews',
+                      onTap: widget.onOpenPreviews,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
+            )
+          else
+            SizedBox(
+              height: 142,
+              child: PageView(
+                controller: _heroCtrl,
+                padEnds: false,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: _HeroCard(
+                      gradient: [p.accent, const Color(0xFF047857)],
+                      badge: c.runningCount > 0 ? 'LIVE EXECUTION' : 'READY',
+                      title: active.isNotEmpty
+                          ? active.first.title
+                          : 'Launch a new agent task',
+                      subtitle: active.isNotEmpty
+                          ? 'Elapsed ${Formatters.elapsed(active.first.elapsed)} · ${active.first.project}'
+                          : 'Dispatch prompts to Desktop or IDE hosts',
+                      ctaLabel: active.isNotEmpty ? 'Inspect Live' : 'New Task',
+                      onTap: () {
+                        if (active.isNotEmpty) {
+                          widget.onOpenSession(active.first);
+                        } else {
+                          widget.onNewTask();
+                        }
+                      },
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: _HeroCard(
+                      gradient: [p.brand, const Color(0xFF3730A3)],
+                      badge: 'REMOTE PREVIEW',
+                      title: 'Open Web & API on Phone',
+                      subtitle:
+                          '${c.previews.length} live servers ready to launch instantly',
+                      ctaLabel: 'Open Previews',
+                      onTap: widget.onOpenPreviews,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
           const SizedBox(height: 20),
 
           // 6. Live Previews horizontal peeking row
@@ -384,6 +427,7 @@ class _InboxScreenState extends State<InboxScreen> {
             const SizedBox(height: 10),
           ],
         ],
+        ),
       ),
     );
   }

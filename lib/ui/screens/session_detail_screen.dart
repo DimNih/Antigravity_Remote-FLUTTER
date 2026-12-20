@@ -4,6 +4,7 @@ import '../../core/formatters.dart';
 import '../../core/theme.dart';
 import '../../models/antigravity_models.dart';
 import '../../providers/remote_controller.dart';
+import '../widgets/responsive_frame.dart';
 import '../widgets/status_widgets.dart';
 import '../widgets/thumb_action_dock.dart';
 
@@ -110,8 +111,10 @@ class SessionDetailScreen extends StatelessWidget {
           );
         }
 
-        final content = Column(
-          children: [
+        final content = ResponsiveFrame(
+          maxWidth: 920,
+          child: Column(
+            children: [
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
@@ -204,6 +207,7 @@ class SessionDetailScreen extends StatelessWidget {
               onPrompt: () => _showPromptDialog(context, session),
             ),
           ],
+          ),
         );
 
         if (embedded) return content;

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme.dart';
 import '../../models/antigravity_models.dart';
 import '../../providers/remote_controller.dart';
+import '../widgets/responsive_frame.dart';
 
 class DevicesScreen extends StatelessWidget {
   const DevicesScreen({super.key, required this.controller});
@@ -96,9 +97,12 @@ class DevicesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-      children: [
+    final hPad = ResponsiveFrame.horizontalPadding(MediaQuery.sizeOf(context).width);
+    return ResponsiveFrame(
+      maxWidth: 880,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 96),
+        children: [
         Row(
           children: [
             Expanded(
@@ -173,6 +177,7 @@ class DevicesScreen extends StatelessWidget {
           ),
         ),
       ],
+      ),
     );
   }
 }
