@@ -4,10 +4,32 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('Home dashboard displays bento stats, logo, and live previews', (
+  testWidgets('App starts on Pairing screen until user pairs or enters demo', (
     WidgetTester tester,
   ) async {
     final controller = RemoteController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(AntigravityRemoteApp(controller: controller));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('Pair your Desktop or IDE first'), findsOneWidget);
+    expect(find.text('Pair & Connect'), findsOneWidget);
+    expect(find.text('Continue with Simulator Demo Mode'), findsOneWidget);
+
+    final demoBtn = find.text('Continue with Simulator Demo Mode');
+    await tester.ensureVisible(demoBtn);
+    await tester.tap(demoBtn);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.text('Live Previews'), findsOneWidget);
+  });
+
+  testWidgets('Home dashboard displays bento stats, logo, and live previews', (
+    WidgetTester tester,
+  ) async {
+    final controller = RemoteController(startInDemo: true);
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(AntigravityRemoteApp(controller: controller));
@@ -28,7 +50,7 @@ void main() {
   testWidgets('Previews tab lists live servers and toggles emulator URL mode', (
     WidgetTester tester,
   ) async {
-    final controller = RemoteController();
+    final controller = RemoteController(startInDemo: true);
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(AntigravityRemoteApp(controller: controller));
@@ -51,7 +73,7 @@ void main() {
   testWidgets('Sessions detail supports approve, trace expand, and live prompt chat', (
     WidgetTester tester,
   ) async {
-    final controller = RemoteController();
+    final controller = RemoteController(startInDemo: true);
     controller.setConfirmCriticalActions(false);
     addTearDown(controller.dispose);
 
@@ -105,7 +127,7 @@ void main() {
   testWidgets('Devices tab lists hosts and New Task flow creates session', (
     WidgetTester tester,
   ) async {
-    final controller = RemoteController();
+    final controller = RemoteController(startInDemo: true);
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(AntigravityRemoteApp(controller: controller));

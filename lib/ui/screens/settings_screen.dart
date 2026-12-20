@@ -123,6 +123,21 @@ class SettingsScreen extends StatelessWidget {
                 'Open-source cross-platform companion for Google Antigravity Desktop and IDE extensions. Built for Linux, Windows, Web, and Android.',
                 style: TextStyle(color: p.textMuted, fontSize: 12, height: 1.4),
               ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: controller.unpairToLogin,
+                icon: Icon(Icons.logout_rounded, size: 16, color: p.danger),
+                label: Text(
+                  'Disconnect & Re-pair Host',
+                  style: TextStyle(color: p.danger, fontSize: 12.5),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: p.danger.withValues(alpha: 0.45)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
             ],
           ),
         ),

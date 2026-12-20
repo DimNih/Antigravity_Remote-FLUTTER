@@ -7,15 +7,29 @@ import '../services/bridge_api_client.dart';
 import '../services/simulator_data.dart';
 
 class RemoteController extends ChangeNotifier {
-  RemoteController({BridgeApiClient? apiClient})
+  RemoteController({BridgeApiClient? apiClient, bool startInDemo = false})
     : _api = apiClient ?? BridgeApiClient() {
     _hosts = List<HostNode>.from(SimulatorData.initialHosts());
     _activeHostId = _hosts.first.id;
-    _sessions = List<RemoteSession>.from(SimulatorData.initialSessions());
-    _previews = List<LivePreview>.from(SimulatorData.initialPreviews());
-    _projects = List<DesktopProject>.from(SimulatorData.initialProjects());
-    _emulatorStatus = SimulatorData.initialEmulatorStatus();
-    _selectedSessionId = _sessions.first.id;
+    if (startInDemo) {
+      _isPaired = true;
+      _sessions = List<RemoteSession>.from(SimulatorData.initialSessions());
+      _previews = List<LivePreview>.from(SimulatorData.initialPreviews());
+      _projects = List<DesktopProject>.from(SimulatorData.initialProjects());
+      _emulatorStatus = SimulatorData.initialEmulatorStatus();
+      _selectedSessionId = _sessions.first.id;
+    } else {
+      _isPaired = false;
+      _sessions = [];
+      _previews = [];
+      _projects = [];
+      _emulatorStatus = const EmulatorStatus(
+        availableAvds: [],
+        runningDevices: [],
+        booted: false,
+      );
+      _selectedSessionId = null;
+    }
     _startRealtimeTicker();
   }
 
@@ -30,6 +44,7 @@ class RemoteController extends ChangeNotifier {
   late List<DesktopProject> _projects;
   late EmulatorStatus _emulatorStatus;
   String? _selectedSessionId;
+  late bool _isPaired;
 
   ThemeMode _themeMode = ThemeMode.dark;
   bool _isSyncing = false;
@@ -48,6 +63,66 @@ class RemoteController extends ChangeNotifier {
   EmulatorStatus get emulatorStatus => _emulatorStatus;
   int get liveTick => _liveTick;
   bool get useEmulatorUrls => _useEmulatorUrls;
+  bool get isPaired => _isPaired;
+
+  void enterDemoMode() {
+    _activeHostId = 'sim-local';
+    _isPaired = true;
+    _sessions = List<RemoteSession>.from(SimulatorData.initialSessions());
+    _previews = List<LivePreview>.from(SimulatorData.initialPreviews());
+    _projects = List<DesktopProject>.from(SimulatorData.initialProjects());
+    _emulatorStatus = SimulatorData.initialEmulatorStatus();
+    _selectedSessionId = _sessions.isNotEmpty ? _sessions.first.id : null;
+    _lastError = null;
+    _lastSyncedAt = DateTime.now();
+    notifyListeners();
+  }
+
+  void unpairToLogin() {
+    _isPaired = false;
+    _lastError = null;
+    notifyListeners();
+  }
+
+  Future<bool> pairAndLoadLiveHost({
+    required String name,
+    required String url,
+    required String token,
+    required HostSurface surface,
+  }) async {
+    final normalized = url.trim().replaceAll(RegExp(r'/+$'), '');
+    final host = HostNode(
+      id: 'host-${DateTime.now().millisecondsSinceEpoch}',
+      name: name.trim().isEmpty ? normalized : name.trim(),
+      url: normalized,
+      token: token.trim(),
+      surface: surface,
+      platform: 'remote',
+      online: false,
+    );
+    _lastError = null;
+    try {
+      final health = await _api.checkHealth(host);
+      final liveHost = host.copyWith(
+        name: name.trim().isEmpty ? health.hostName : name.trim(),
+        platform: health.platform,
+        surface: health.mode,
+        online: true,
+        latencyMs: health.latencyMs,
+        lsConnected: health.lsConfigured,
+      );
+      _hosts = [liveHost, ..._hosts.where((h) => h.url != liveHost.url)];
+      _activeHostId = liveHost.id;
+      _useEmulatorUrls = normalized.contains('10.0.2.2');
+      _isPaired = true;
+      await refreshSessions();
+      return true;
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
 
   void _startRealtimeTicker() {
     _realtimeTimer?.cancel();
@@ -299,6 +374,12 @@ class RemoteController extends ChangeNotifier {
         } catch (_) {
           // Keep existing previews if bridge is older version without /api/previews.
         }
+        try {
+          _projects = await _api.listProjects(host);
+        } catch (_) {}
+        try {
+          _emulatorStatus = await _api.getEmulatorStatus(host);
+        } catch (_) {}
         if (_sessions.isNotEmpty &&
             !_sessions.any((s) => s.id == _selectedSessionId)) {
           _selectedSessionId = _sessions.first.id;

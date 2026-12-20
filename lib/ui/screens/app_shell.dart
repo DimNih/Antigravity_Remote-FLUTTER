@@ -6,6 +6,7 @@ import '../../providers/remote_controller.dart';
 import '../widgets/new_task_sheet.dart';
 import 'devices_screen.dart';
 import 'inbox_screen.dart';
+import 'pairing_screen.dart';
 import 'previews_screen.dart';
 import 'session_detail_screen.dart';
 import 'sessions_screen.dart';
@@ -59,6 +60,9 @@ class _AppShellState extends State<AppShell> {
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
+        if (!widget.controller.isPaired) {
+          return PairingScreen(controller: widget.controller);
+        }
         final p = context.palette;
         final isWide = MediaQuery.sizeOf(context).width >= 880;
         final pending = widget.controller.pendingCount;
