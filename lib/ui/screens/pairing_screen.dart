@@ -38,6 +38,14 @@ class _PairingScreenState extends State<PairingScreen> {
       setState(() => _error = 'Bridge URL required');
       return;
     }
+    final parsed = Uri.tryParse(url);
+    if (parsed != null && parsed.host == '0.0.0.0') {
+      setState(
+        () => _error =
+            '0.0.0.0 cannot be reached from a phone. Use the Phone URL (LAN IP) printed by the bridge.',
+      );
+      return;
+    }
     setState(() {
       _connecting = true;
       _error = null;
@@ -160,6 +168,9 @@ class _PairingScreenState extends State<PairingScreen> {
                           decoration: const InputDecoration(
                             labelText: 'Bridge URL',
                             hintText: 'http://192.168.1.x:8787',
+                            helperText:
+                                'Phone: laptop LAN IP (same Wi-Fi) · Emulator: 10.0.2.2',
+                            helperMaxLines: 2,
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -181,7 +192,7 @@ class _PairingScreenState extends State<PairingScreen> {
                               ),
                             ),
                             ActionChip(
-                              label: const Text('localhost', style: TextStyle(fontSize: 11)),
+                              label: const Text('USB / Local', style: TextStyle(fontSize: 11)),
                               onPressed: () => setState(
                                 () => _urlCtrl.text = 'http://127.0.0.1:8787',
                               ),

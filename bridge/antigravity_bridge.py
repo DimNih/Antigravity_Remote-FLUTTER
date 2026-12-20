@@ -2073,21 +2073,31 @@ def main(argv: list[str] | None = None) -> int:
             daemon=True,
         ).start()
 
+    lan_ip = detect_lan_ip()
+    lan_url = f"http://{lan_ip}:{config.port}"
     pair_payload = json.dumps(
         {
             "host": config.host_name,
+            "url": lan_url,
             "port": config.port,
             "mode": config.mode,
             "token": config.token,
         }
     )
     print("Antigravity Remote Bridge")
-    print(f"  Version : {BRIDGE_VERSION}")
-    print(f"  Host    : {config.host_name} ({platform.system().lower()} / {config.mode})")
-    print(f"  Listen  : http://{config.host}:{config.port}")
-    print(f"  LS Conn : {'connected' if state.ls_client.configured else 'not detected (demo fallback)'}")
-    print(f"  Token   : {config.token}")
-    print(f"  Pairing : {pair_payload}")
+    print(f"  Version   : {BRIDGE_VERSION}")
+    print(f"  Host      : {config.host_name} ({platform.system().lower()} / {config.mode})")
+    print(f"  Bind      : http://{config.host}:{config.port}")
+    print(f"  Phone URL : {lan_url}  (use this on Android / LAN)")
+    print(f"  Emulator  : http://10.0.2.2:{config.port}  (Android Emulator)")
+    print(f"  USB (adb) : adb reverse tcp:{config.port} tcp:{config.port}  ->  http://127.0.0.1:{config.port}")
+    if state.ls_client.configured:
+        print("  LS Conn   : connected (live)")
+    else:
+        print("  LS Conn   : not detected (demo fallback)")
+        print("              Tip: run inside an Antigravity terminal for live sync.")
+    print(f"  Token     : {config.token}")
+    print(f"  Pairing   : {pair_payload}")
     print("Press Ctrl+C to stop.\n", flush=True)
 
     try:
