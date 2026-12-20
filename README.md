@@ -32,13 +32,9 @@
 
 ## Screenshots (Android 13 — v0.4.0)
 
-| Pairing | Home |
-| :---: | :---: |
-| <img src="docs/screenshots/v04_pairing.png" width="260" alt="Pairing Screen" /> | <img src="docs/screenshots/v04_home.png" width="260" alt="Home Dashboard" /> |
-
-| Live Chat | Settings &amp; Usage |
-| :---: | :---: |
-| <img src="docs/screenshots/v04_chat.png" width="260" alt="Live AI Chat" /> | <img src="docs/screenshots/v04_settings.png" width="260" alt="Settings Google Account & Usage" /> |
+| Pairing | Home | Settings &amp; Usage |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/v04_pairing.png" width="240" alt="Pairing Screen" /> | <img src="docs/screenshots/v04_home.png" width="240" alt="Home Dashboard" /> | <img src="docs/screenshots/v04_settings.png" width="240" alt="Settings Google Account & Usage" /> |
 
 ---
 
