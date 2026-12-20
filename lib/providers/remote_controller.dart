@@ -593,6 +593,32 @@ class RemoteController extends ChangeNotifier {
         );
         notifyListeners();
       });
+    } else {
+      _api.sendFollowUpPrompt(activeHost, id, trimmed).then((replyText) {
+        final targetIdx = _sessions.indexWhere((s) => s.id == id);
+        if (targetIdx == -1) return;
+        final latest = _sessions[targetIdx];
+        final doneAt = DateTime.now();
+        _sessions[targetIdx] = latest.copyWith(
+          state: SessionRunState.running,
+          latestCommand: 'dispatched: $trimmed',
+          updatedAt: doneAt,
+          messages: [
+            ...latest.messages,
+            ChatMessage(
+              id: 'a-${doneAt.millisecondsSinceEpoch}',
+              role: 'assistant',
+              text: replyText,
+              timestamp: doneAt,
+              toolLabel: 'live_bridge · dispatched',
+            ),
+          ],
+        );
+        notifyListeners();
+      }).catchError((Object err) {
+        _lastError = err.toString();
+        notifyListeners();
+      });
     }
   }
 }

@@ -132,6 +132,30 @@ class BridgeApiClient {
     return RemoteSession.fromBridgeJson(conv, fallbackSurface: host.surface);
   }
 
+  Future<String> sendFollowUpPrompt(
+    HostNode host,
+    String conversationId,
+    String prompt,
+  ) async {
+    final resp = await _client
+        .post(
+          _uri(host, '/api/conversations/$conversationId/prompt'),
+          headers: _headers(host),
+          body: jsonEncode({'prompt': prompt}),
+        )
+        .timeout(const Duration(seconds: 12));
+    if (resp.statusCode != 200 && resp.statusCode != 201) {
+      throw BridgeApiException(
+        _extractError(resp.body),
+        statusCode: resp.statusCode,
+      );
+    }
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    final status = (data['status'] ?? 'dispatched').toString();
+    final reply = (data['reply'] ?? '').toString().trim();
+    return reply.isNotEmpty ? reply : 'Prompt $status on ${host.name}.';
+  }
+
   Future<void> updateAnnotations(
     HostNode host,
     String conversationId,
