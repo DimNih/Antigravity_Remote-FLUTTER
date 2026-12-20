@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Hybrid palette blending Linear/Termius precision with the fresh, tactile
-/// emerald + soft-amber + rounded-bento warmth of modern mobile apps.
+/// Industrial Carbon & Signal Orange palette inspired by Teenage Engineering,
+/// Dieter Rams / Braun, and warm Swiss editorial print.
+/// Strictly flat matte surfaces, 1px hairline borders, zero green, zero gradients.
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {
   const AppPalette({
@@ -41,41 +42,41 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color codeBg;
 
   static const AppPalette dark = AppPalette(
-    canvas: Color(0xFF0A0D12),
-    surface: Color(0xFF121720),
-    surfaceElevated: Color(0xFF19202C),
-    border: Color(0xFF232C3B),
-    borderStrong: Color(0xFF334055),
-    textPrimary: Color(0xFFF5F7FA),
-    textSecondary: Color(0xFFBCC6D6),
-    textMuted: Color(0xFF8391A7),
-    accent: Color(0xFF10B981), // Fresh emerald primary action
-    brand: Color(0xFF5E6AD2),  // Subtle indigo secondary
-    running: Color(0xFF38BDF8),
-    success: Color(0xFF22C55E),
-    warning: Color(0xFFF59E0B),
-    amber: Color(0xFFFBBF24),
-    danger: Color(0xFFEF4444),
-    codeBg: Color(0xFF0D1118),
+    canvas: Color(0xFF0E0E10),          // Warm matte carbon
+    surface: Color(0xFF161619),         // Flat graphite card
+    surfaceElevated: Color(0xFF1E1E22), // Raised slate panel
+    border: Color(0xFF2A2A30),          // Crisp hairline rule
+    borderStrong: Color(0xFF3E3E46),
+    textPrimary: Color(0xFFF4F4F5),     // Off-white zinc
+    textSecondary: Color(0xFFD4D4D8),
+    textMuted: Color(0xFF8E8E98),
+    accent: Color(0xFFFF5A1F),          // International Signal Orange
+    brand: Color(0xFF27272A),           // Brushed dark zinc
+    running: Color(0xFF38BDF8),         // Technical steel cyan
+    success: Color(0xFF60A5FA),         // Matte steel blue (no green)
+    warning: Color(0xFFFBBF24),         // Industrial amber
+    amber: Color(0xFFF5C542),
+    danger: Color(0xFFF43F5E),          // Matte vermilion
+    codeBg: Color(0xFF111114),
   );
 
   static const AppPalette light = AppPalette(
-    canvas: Color(0xFFF5F7FA),
+    canvas: Color(0xFFF4F3EF),          // Warm Swiss archival paper
     surface: Color(0xFFFFFFFF),
-    surfaceElevated: Color(0xFFEEF2F6),
-    border: Color(0xFFE2E8F0),
-    borderStrong: Color(0xFFCBD5E1),
-    textPrimary: Color(0xFF0F172A),
-    textSecondary: Color(0xFF334155),
-    textMuted: Color(0xFF64748B),
-    accent: Color(0xFF059669), // Crisp emerald on white
-    brand: Color(0xFF4F46E5),
+    surfaceElevated: Color(0xFFEAE8E1),
+    border: Color(0xFFD8D5CB),
+    borderStrong: Color(0xFFBCB8AC),
+    textPrimary: Color(0xFF141413),     // Espresso charcoal ink
+    textSecondary: Color(0xFF3A3A36),
+    textMuted: Color(0xFF6D6B63),
+    accent: Color(0xFFE04810),          // Matte Signal Orange
+    brand: Color(0xFF1C1C1A),           // Solid ink block
     running: Color(0xFF0284C7),
-    success: Color(0xFF16A34A),
-    warning: Color(0xFFD97706),
-    amber: Color(0xFFF59E0B),
+    success: Color(0xFF2563EB),         // Crisp cobalt blue (no green)
+    warning: Color(0xFFB45309),
+    amber: Color(0xFFEAB308),
     danger: Color(0xFFDC2626),
-    codeBg: Color(0xFFF1F5F9),
+    codeBg: Color(0xFFECEAE3),
   );
 
   @override
@@ -163,7 +164,7 @@ class AppTheme {
       brightness: brightness,
       primary: p.accent,
       onPrimary: Colors.white,
-      secondary: p.brand,
+      secondary: p.success,
       onSecondary: Colors.white,
       error: p.danger,
       onError: Colors.white,
@@ -199,13 +200,13 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(color: p.border, width: 1),
         ),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: p.surface,
-        selectedColor: p.accent.withValues(alpha: 0.16),
+        selectedColor: p.accent.withValues(alpha: 0.14),
         side: BorderSide(color: p.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
         labelStyle: TextStyle(
@@ -243,8 +244,8 @@ class AppTheme {
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        height: 66,
-        indicatorColor: p.accent.withValues(alpha: 0.14),
+        height: 64,
+        indicatorColor: p.accent.withValues(alpha: 0.16),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
@@ -263,7 +264,7 @@ class AppTheme {
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: p.surface,
-        indicatorColor: p.accent.withValues(alpha: 0.14),
+        indicatorColor: p.accent.withValues(alpha: 0.16),
         selectedIconTheme: IconThemeData(color: p.accent, size: 21),
         unselectedIconTheme: IconThemeData(color: p.textMuted, size: 21),
         selectedLabelTextStyle: TextStyle(
@@ -281,14 +282,14 @@ class AppTheme {
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: p.border),
         ),
       ),
@@ -296,7 +297,7 @@ class AppTheme {
         backgroundColor: p.surfaceElevated,
         contentTextStyle: TextStyle(color: p.textPrimary, fontSize: 13),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           side: BorderSide(color: p.borderStrong),
         ),
         behavior: SnackBarBehavior.floating,

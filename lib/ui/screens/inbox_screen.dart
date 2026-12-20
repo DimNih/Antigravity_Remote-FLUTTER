@@ -286,7 +286,8 @@ class _InboxScreenState extends State<InboxScreen> {
                   Expanded(
                     child: _HeroCard(
                       imageAsset: 'assets/hero_live.png',
-                      gradient: [p.accent, const Color(0xFF047857)],
+                      surfaceColor: const Color(0xFF1A1A1F),
+                      accentColor: p.accent,
                       badge: c.runningCount > 0 ? 'LIVE EXECUTION' : 'READY',
                       title: active.isNotEmpty
                           ? active.first.title
@@ -308,7 +309,8 @@ class _InboxScreenState extends State<InboxScreen> {
                   Expanded(
                     child: _HeroCard(
                       imageAsset: 'assets/preview_api.png',
-                      gradient: [p.brand, const Color(0xFF3730A3)],
+                      surfaceColor: const Color(0xFF16181F),
+                      accentColor: p.running,
                       badge: 'REMOTE PREVIEW',
                       title: 'Open Web & API on Phone',
                       subtitle:
@@ -331,7 +333,8 @@ class _InboxScreenState extends State<InboxScreen> {
                     padding: const EdgeInsets.only(right: 10),
                     child: _HeroCard(
                       imageAsset: 'assets/hero_live.png',
-                      gradient: [p.accent, const Color(0xFF047857)],
+                      surfaceColor: const Color(0xFF1A1A1F),
+                      accentColor: p.accent,
                       badge: c.runningCount > 0 ? 'LIVE EXECUTION' : 'READY',
                       title: active.isNotEmpty
                           ? active.first.title
@@ -353,7 +356,8 @@ class _InboxScreenState extends State<InboxScreen> {
                     padding: const EdgeInsets.only(right: 10),
                     child: _HeroCard(
                       imageAsset: 'assets/preview_api.png',
-                      gradient: [p.brand, const Color(0xFF3730A3)],
+                      surfaceColor: const Color(0xFF16181F),
+                      accentColor: p.running,
                       badge: 'REMOTE PREVIEW',
                       title: 'Open Web & API on Phone',
                       subtitle:
@@ -550,7 +554,8 @@ class _QuickCircle extends StatelessWidget {
 
 class _HeroCard extends StatelessWidget {
   const _HeroCard({
-    required this.gradient,
+    required this.surfaceColor,
+    required this.accentColor,
     required this.badge,
     required this.title,
     required this.subtitle,
@@ -559,7 +564,8 @@ class _HeroCard extends StatelessWidget {
     this.imageAsset,
   });
 
-  final List<Color> gradient;
+  final Color surfaceColor;
+  final Color accentColor;
   final String badge;
   final String title;
   final String subtitle;
@@ -569,17 +575,15 @@ class _HeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return PressableCard(
       onTap: onTap,
-      borderRadius: 20,
+      borderRadius: 16,
       child: Container(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: gradient,
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(20),
+          color: surfaceColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: p.borderStrong),
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
@@ -587,19 +591,10 @@ class _HeroCard extends StatelessWidget {
           children: [
             if (imageAsset != null)
               Image.asset(imageAsset!, fit: BoxFit.cover),
-            // Soft left-side scrim ensures headline readability over artwork
+            // Flat matte left scrim (no colorful gradient wash)
             DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.black.withValues(alpha: 0.58),
-                    Colors.black.withValues(alpha: 0.18),
-                    Colors.transparent,
-                  ],
-                  stops: const [0.0, 0.55, 1.0],
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                ),
+                color: Colors.black.withValues(alpha: 0.25),
               ),
             ),
             Padding(
@@ -613,8 +608,8 @@ class _HeroCard extends StatelessWidget {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.22),
-                      borderRadius: BorderRadius.circular(999),
+                      color: accentColor,
+                      borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       badge,
@@ -622,7 +617,7 @@ class _HeroCard extends StatelessWidget {
                         color: Colors.white,
                         fontSize: 9.5,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
+                        letterSpacing: 0.7,
                       ),
                     ),
                   ),
@@ -649,7 +644,7 @@ class _HeroCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.90),
+                        color: Colors.white.withValues(alpha: 0.85),
                         fontSize: 11.5,
                       ),
                     ),
@@ -659,8 +654,10 @@ class _HeroCard extends StatelessWidget {
                     onPressed: onTap,
                     style: FilledButton.styleFrom(
                       backgroundColor: Colors.white,
-                      foregroundColor: gradient.first,
-                      shape: const StadiumBorder(),
+                      foregroundColor: const Color(0xFF111114),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,

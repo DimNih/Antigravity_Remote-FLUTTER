@@ -124,15 +124,9 @@ class PreviewsScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  p.accent.withValues(alpha: 0.92),
-                  p.brand.withValues(alpha: 0.88),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(18),
+              color: p.surfaceElevated,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: p.borderStrong),
             ),
             child: Row(
               children: [
@@ -140,10 +134,10 @@ class PreviewsScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Live Device Previews',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: p.textPrimary,
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
@@ -152,7 +146,7 @@ class PreviewsScreen extends StatelessWidget {
                       Text(
                         'Open running Web, API, or Android dev servers directly from your phone or browser.',
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.9),
+                          color: p.textMuted,
                           fontSize: 12,
                           height: 1.35,
                         ),
@@ -164,9 +158,11 @@ class PreviewsScreen extends StatelessWidget {
                 FilledButton(
                   onPressed: () => _showAddPreviewDialog(context),
                   style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: p.accent,
-                    shape: const StadiumBorder(),
+                    backgroundColor: p.accent,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 10,
