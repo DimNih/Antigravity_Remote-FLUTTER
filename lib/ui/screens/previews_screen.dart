@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme.dart';
 import '../../models/antigravity_models.dart';
 import '../../providers/remote_controller.dart';
+import '../widgets/pressable_card.dart';
 import '../widgets/pulse_dot.dart';
 import '../widgets/responsive_frame.dart';
 
@@ -309,89 +310,135 @@ class _PreviewListCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final badgeColor = preview.isLive ? p.success : p.textMuted;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: p.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: p.accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(preview.kind.icon, color: p.accent, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      preview.name,
-                      style: TextStyle(
-                        color: p.textPrimary,
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
+    final thumb = preview.kind == PreviewKind.api
+        ? 'assets/preview_api.png'
+        : 'assets/preview_web.png';
+    return PressableCard(
+      onTap: onOpen,
+      borderRadius: 18,
+      child: Container(
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: p.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 112,
+              width: double.infinity,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.asset(thumb, fit: BoxFit.cover),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.45),
+                        ],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${preview.framework} · :${preview.port}',
-                      style: AppTheme.monoStyle.copyWith(
-                        color: p.textMuted,
-                        fontSize: 11,
+                  ),
+                  Positioned(
+                    top: 10,
+                    right: 10,
+                    child: InkWell(
+                      onTap: onStar,
+                      borderRadius: BorderRadius.circular(999),
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          preview.starred
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded,
+                          size: 17,
+                          color: preview.starred ? p.danger : Colors.white,
+                        ),
                       ),
                     ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: p.amber.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    PulseDot(
-                      color: badgeColor,
-                      size: 6,
-                      active: preview.isLive,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      preview.isLive ? '${preview.latencyMs}ms' : 'off',
-                      style: AppTheme.monoStyle.copyWith(
+                  ),
+                  Positioned(
+                    bottom: 10,
+                    left: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
                         color: p.amber,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          PulseDot(
+                            color: badgeColor,
+                            size: 6,
+                            active: preview.isLive,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            preview.isLive
+                                ? 'LIVE · ${preview.latencyMs}ms'
+                                : 'OFFLINE',
+                            style: AppTheme.monoStyle.copyWith(
+                              color: const Color(0xFF0F172A),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              IconButton(
-                onPressed: onStar,
-                icon: Icon(
-                  preview.starred ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                  size: 19,
-                  color: preview.starred ? p.danger : p.textMuted,
-                ),
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(preview.kind.icon, color: p.accent, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          preview.name,
+                          style: TextStyle(
+                            color: p.textPrimary,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        ':${preview.port}',
+                        style: AppTheme.monoStyle.copyWith(
+                          color: p.textMuted,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    preview.framework,
+                    style: TextStyle(color: p.textMuted, fontSize: 12),
+                  ),
+                  const SizedBox(height: 10),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
@@ -439,7 +486,11 @@ class _PreviewListCard extends StatelessWidget {
               ),
             ],
           ),
-        ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -4,6 +4,7 @@ import '../../core/formatters.dart';
 import '../../core/theme.dart';
 import '../../models/antigravity_models.dart';
 import '../../providers/remote_controller.dart';
+import '../widgets/pressable_card.dart';
 import '../widgets/pulse_dot.dart';
 import '../widgets/responsive_frame.dart';
 import '../widgets/session_row.dart';
@@ -284,6 +285,7 @@ class _InboxScreenState extends State<InboxScreen> {
                 children: [
                   Expanded(
                     child: _HeroCard(
+                      imageAsset: 'assets/hero_live.png',
                       gradient: [p.accent, const Color(0xFF047857)],
                       badge: c.runningCount > 0 ? 'LIVE EXECUTION' : 'READY',
                       title: active.isNotEmpty
@@ -305,6 +307,7 @@ class _InboxScreenState extends State<InboxScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: _HeroCard(
+                      imageAsset: 'assets/preview_api.png',
                       gradient: [p.brand, const Color(0xFF3730A3)],
                       badge: 'REMOTE PREVIEW',
                       title: 'Open Web & API on Phone',
@@ -327,6 +330,7 @@ class _InboxScreenState extends State<InboxScreen> {
                   Padding(
                     padding: const EdgeInsets.only(right: 10),
                     child: _HeroCard(
+                      imageAsset: 'assets/hero_live.png',
                       gradient: [p.accent, const Color(0xFF047857)],
                       badge: c.runningCount > 0 ? 'LIVE EXECUTION' : 'READY',
                       title: active.isNotEmpty
@@ -348,6 +352,7 @@ class _InboxScreenState extends State<InboxScreen> {
                   Padding(
                     padding: const EdgeInsets.only(right: 10),
                     child: _HeroCard(
+                      imageAsset: 'assets/preview_api.png',
                       gradient: [p.brand, const Color(0xFF3730A3)],
                       badge: 'REMOTE PREVIEW',
                       title: 'Open Web & API on Phone',
@@ -551,6 +556,7 @@ class _HeroCard extends StatelessWidget {
     required this.subtitle,
     required this.ctaLabel,
     required this.onTap,
+    this.imageAsset,
   });
 
   final List<Color> gradient;
@@ -559,76 +565,121 @@ class _HeroCard extends StatelessWidget {
   final String subtitle;
   final String ctaLabel;
   final VoidCallback onTap;
+  final String? imageAsset;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: gradient,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+    return PressableCard(
+      onTap: onTap,
+      borderRadius: 20,
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: gradient,
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(20),
         ),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              badge,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 9.5,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.6,
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (imageAsset != null)
+              Image.asset(imageAsset!, fit: BoxFit.cover),
+            // Soft left-side scrim ensures headline readability over artwork
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.black.withValues(alpha: 0.58),
+                    Colors.black.withValues(alpha: 0.18),
+                    Colors.transparent,
+                  ],
+                  stops: const [0.0, 0.55, 1.0],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.2,
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      badge,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  FractionallySizedBox(
+                    widthFactor: 0.56,
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  FractionallySizedBox(
+                    widthFactor: 0.56,
+                    child: Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.90),
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  FilledButton(
+                    onPressed: onTap,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: gradient.first,
+                      shape: const StadiumBorder(),
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
+                    ),
+                    child: Text(
+                      ctaLabel,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.88),
-              fontSize: 12,
-            ),
-          ),
-          const Spacer(),
-          FilledButton(
-            onPressed: onTap,
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: gradient.first,
-              shape: const StadiumBorder(),
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            ),
-            child: Text(
-              ctaLabel,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -695,11 +746,14 @@ class _PreviewMiniCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return InkWell(
+    final thumb = preview.kind == PreviewKind.api
+        ? 'assets/preview_api.png'
+        : 'assets/preview_web.png';
+    return PressableCard(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: 18,
       child: Container(
-        width: 172,
+        width: 176,
         decoration: BoxDecoration(
           color: p.surface,
           borderRadius: BorderRadius.circular(18),
@@ -710,66 +764,66 @@ class _PreviewMiniCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      p.surfaceElevated,
-                      p.accent.withValues(alpha: 0.14),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-                child: Stack(
-                  children: [
-                    Center(
-                      child: Icon(
-                        preview.kind.icon,
-                        size: 32,
-                        color: p.accent.withValues(alpha: 0.85),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.asset(thumb, fit: BoxFit.cover),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.45),
+                        ],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
                       ),
                     ),
-                    Positioned(
-                      top: 0,
-                      right: 0,
-                      child: GestureDetector(
-                        onTap: onStar,
+                  ),
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: GestureDetector(
+                      onTap: onStar,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.42),
+                          shape: BoxShape.circle,
+                        ),
                         child: Icon(
                           preview.starred
                               ? Icons.favorite_rounded
                               : Icons.favorite_border_rounded,
-                          size: 18,
-                          color: preview.starred ? p.danger : p.textMuted,
+                          size: 15,
+                          color: preview.starred ? p.danger : Colors.white,
                         ),
                       ),
                     ),
-                    Positioned(
-                      bottom: 0,
-                      left: 0,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: p.amber,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          'LIVE · ${preview.latencyMs}ms',
-                          style: AppTheme.monoStyle.copyWith(
-                            color: const Color(0xFF0F172A),
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                          ),
+                  ),
+                  Positioned(
+                    bottom: 8,
+                    left: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.amber,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        'LIVE · ${preview.latencyMs}ms',
+                        style: AppTheme.monoStyle.copyWith(
+                          color: const Color(0xFF0F172A),
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
             Padding(
