@@ -28,33 +28,17 @@
 
 ---
 
-**Antigravity Remote** connects your phone or browser directly to a live **Google Antigravity** session on your computer over LAN or Tailscale. No demo clutter or dummy data—just real sessions, full conversation history, bottom-anchored live AI chat, realtime SSE streaming, model selection, and desktop-synced quota monitoring.
+**Antigravity Remote** connects your phone or browser directly to a live **Google Antigravity** session on your computer over LAN or Tailscale.
 
 ## Screenshots (Android 13 — v0.4.0)
 
-| Pairing (Live Only) | Home Dashboard |
+| Pairing | Home |
 | :---: | :---: |
 | <img src="docs/screenshots/v04_pairing.png" width="260" alt="Pairing Screen" /> | <img src="docs/screenshots/v04_home.png" width="260" alt="Home Dashboard" /> |
 
-| Live Session Chat (Bottom-Anchored) | Google Account &amp; Usage |
+| Live Chat | Settings &amp; Usage |
 | :---: | :---: |
 | <img src="docs/screenshots/v04_chat.png" width="260" alt="Live AI Chat" /> | <img src="docs/screenshots/v04_settings.png" width="260" alt="Settings Google Account & Usage" /> |
-
----
-
-## Key Features
-
-| Feature | Description |
-| :--- | :--- |
-| **Live-Only Pairing** | Clean first-run pairing screen for **Desktop App** or **IDE Extension** hosts. Zero fake/demo data bundled in production. |
-| **Unified Thread Continuity** | `ThreadStore` links follow-up prompts to the same logical thread (`remote_threads.json`), carries prior context forward, archives superseded bridge continuations, and collapses multi-turn chains into a single session card. |
-| **Bottom-Anchored Live Chat** | `ListView(reverse: true)` opens instantly at the latest message with smooth SSE realtime updates (`event: session_update`), jump-to-latest button, and inline `Stop/Pause`, `Resume/Approve`, `Reply`, and `Traces (N)` bottom sheet. |
-| **Clean AI Response Rendering** | Built-in zero-dependency Markdown renderer for headings, bullet lists, **bold**, inline `` `code` ``, and fenced code blocks with one-tap copy. Filters noisy `<SYSTEM_MESSAGE>` log dumps automatically. |
-| **Full Antigravity Model Picker** | **New Remote Task** supports the full model catalog (`Gemini Helium`, `Gemini Hydrogen`, `Gemini Neon`, `Gemini Carbon`, `Orchestrator`, plus `flash_lite` / `flash` / `pro`) with effort selectors (`Low` / `Medium` / `High` / `XHigh`) and defaults to the live active model. |
-| **Session Filters** | Focused, fast filter chips: **`All`**, **`Running`**, **`Selesai`**, and **`Pin`**. |
-| **Google Account &amp; Usage Sync** | Displays **Google Account** · **Google AI Pro** with **`Weekly limit`** and **`5h limit`** ring gauges for both **Gemini Models** and **Claude &amp; GPT models**. Includes Desktop calibration (`POST /api/account`) that persists your baseline and tracks live token deltas + reset countdowns automatically. |
-| **Live Device Previews** | Auto-scans running local dev servers (`3000`–`8888`) via `GET /api/previews` with LAN &amp; Android Emulator (`10.0.2.2`) URL toggle. |
-| **Cross-Platform Bridge** | Pure Python 3.10+ stdlib (`bridge/antigravity_bridge.py`) with automatic `adb`, `emulator`, and file-manager resolution for **Linux**, **macOS**, and **Windows**. |
 
 ---
 
