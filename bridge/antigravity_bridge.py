@@ -197,6 +197,102 @@ def build_demo_conversations(host_name: str, mode: str) -> list[dict[str, Any]]:
     ]
 
 
+COMMON_DEV_PORTS: list[tuple[int, str]] = [
+    (3000, "Web App (Next/React)"),
+    (3001, "Web App (Alt)"),
+    (4200, "Angular Dev Server"),
+    (5000, "Web / API Server"),
+    (5173, "Vite Dev Server"),
+    (5174, "Vite Preview"),
+    (8000, "Python / FastAPI"),
+    (8080, "Flutter Web / HTTP"),
+    (8081, "Metro / React Native"),
+    (8888, "Notebook / Dev Server"),
+]
+
+
+def detect_lan_ip() -> str:
+    """Return best-effort local LAN IPv4 address for mobile preview links."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.connect(("8.8.8.8", 80))
+        return sock.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        sock.close()
+
+
+def scan_local_previews(lan_ip: str | None = None, demo: bool = False) -> list[dict[str, Any]]:
+    """Probe common localhost dev ports and expose LAN + emulator preview URLs."""
+    ip = lan_ip or detect_lan_ip()
+    previews: list[dict[str, Any]] = []
+    if demo:
+        return [
+            {
+                "id": "prev-vite-5173",
+                "name": "Portfolio Web (Vite)",
+                "kind": "web",
+                "framework": "Vite + React",
+                "port": 5173,
+                "url": f"http://{ip}:5173",
+                "emulatorUrl": "http://10.0.2.2:5173",
+                "localUrl": "http://127.0.0.1:5173",
+                "status": "live",
+                "latencyMs": 4,
+            },
+            {
+                "id": "prev-flutter-8080",
+                "name": "Antigravity Remote Web",
+                "kind": "web",
+                "framework": "Flutter Web",
+                "port": 8080,
+                "url": f"http://{ip}:8080",
+                "emulatorUrl": "http://10.0.2.2:8080",
+                "localUrl": "http://127.0.0.1:8080",
+                "status": "live",
+                "latencyMs": 3,
+            },
+            {
+                "id": "prev-api-8000",
+                "name": "Companion API Server",
+                "kind": "api",
+                "framework": "FastAPI / Python",
+                "port": 8000,
+                "url": f"http://{ip}:8000/docs",
+                "emulatorUrl": "http://10.0.2.2:8000/docs",
+                "localUrl": "http://127.0.0.1:8000/docs",
+                "status": "live",
+                "latencyMs": 6,
+            },
+        ]
+
+    for port, label in COMMON_DEV_PORTS:
+        started = time.perf_counter()
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.settimeout(0.08)
+            try:
+                if s.connect_ex(("127.0.0.1", port)) == 0:
+                    latency = max(1, int((time.perf_counter() - started) * 1000))
+                    previews.append(
+                        {
+                            "id": f"prev-port-{port}",
+                            "name": label,
+                            "kind": "web" if port not in (8000, 5000) else "api",
+                            "framework": label,
+                            "port": port,
+                            "url": f"http://{ip}:{port}",
+                            "emulatorUrl": f"http://10.0.2.2:{port}",
+                            "localUrl": f"http://127.0.0.1:{port}",
+                            "status": "live",
+                            "latencyMs": latency,
+                        }
+                    )
+            except OSError:
+                continue
+    return previews
+
+
 class BridgeState:
     def __init__(self, config: BridgeConfig) -> None:
         self.config = config
@@ -280,6 +376,41 @@ def make_handler(state: BridgeState) -> type[http.server.BaseHTTPRequestHandler]
 
             if not self._is_authorized(parsed):
                 self._send_json(401, {"error": "Unauthorized. Provide Bearer token."})
+                return
+
+            if path == "/api/previews":
+                previews = scan_local_previews(demo=state.config.demo)
+                self._send_json(
+                    200,
+                    {
+                        "previews": previews,
+                        "lanIp": detect_lan_ip(),
+                        "source": "demo" if state.config.demo else "live",
+                    },
+                )
+                return
+
+            if path == "/api/events":
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Connection", "keep-alive")
+                self._send_cors()
+                self.end_headers()
+                try:
+                    for _ in range(30):
+                        payload = {
+                            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                            "uptimeSec": int(time.time() - state.started_at),
+                            "previewsCount": len(scan_local_previews(demo=state.config.demo)),
+                            "lsConfigured": state.ls_client.configured,
+                        }
+                        msg = f"data: {json.dumps(payload)}\n\n".encode("utf-8")
+                        self.wfile.write(msg)
+                        self.wfile.flush()
+                        time.sleep(2.0)
+                except (BrokenPipeError, ConnectionResetError, OSError):
+                    return
                 return
 
             if path == "/api/conversations":

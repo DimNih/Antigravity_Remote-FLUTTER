@@ -74,6 +74,13 @@ class BridgeHttpTests(unittest.TestCase):
         self.assertEqual(status, 201)
         self.assertEqual(created["conversation"]["annotations"]["title"], "Verify mobile UI")
 
+    def test_previews_endpoint(self) -> None:
+        status, data = self._request("GET", "/api/previews")
+        self.assertEqual(status, 200)
+        self.assertEqual(data["source"], "demo")
+        self.assertGreaterEqual(len(data["previews"]), 1)
+        self.assertIn("emulatorUrl", data["previews"][0])
+
     def test_patch_and_delete_conversation(self) -> None:
         status, patched = self._request("PATCH", "/api/conversations/demo-ci-fix", {"pinned": True})
         self.assertEqual(status, 200)

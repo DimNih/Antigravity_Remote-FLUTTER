@@ -357,3 +357,85 @@ class BridgeHealth {
   final int uptimeSec;
   final int latencyMs;
 }
+
+enum PreviewKind { web, android, api }
+
+extension PreviewKindX on PreviewKind {
+  String get label => switch (this) {
+    PreviewKind.web => 'Web App',
+    PreviewKind.android => 'Android',
+    PreviewKind.api => 'API',
+  };
+
+  IconData get icon => switch (this) {
+    PreviewKind.web => Icons.language_rounded,
+    PreviewKind.android => Icons.android_rounded,
+    PreviewKind.api => Icons.api_rounded,
+  };
+
+  static PreviewKind fromApi(String raw) => switch (raw.toLowerCase()) {
+    'android' => PreviewKind.android,
+    'api' => PreviewKind.api,
+    _ => PreviewKind.web,
+  };
+}
+
+@immutable
+class LivePreview {
+  const LivePreview({
+    required this.id,
+    required this.name,
+    required this.kind,
+    required this.framework,
+    required this.port,
+    required this.url,
+    required this.emulatorUrl,
+    required this.localUrl,
+    this.isLive = true,
+    this.latencyMs = 4,
+    this.starred = false,
+  });
+
+  final String id;
+  final String name;
+  final PreviewKind kind;
+  final String framework;
+  final int port;
+  final String url;
+  final String emulatorUrl;
+  final String localUrl;
+  final bool isLive;
+  final int latencyMs;
+  final bool starred;
+
+  LivePreview copyWith({bool? isLive, int? latencyMs, bool? starred}) {
+    return LivePreview(
+      id: id,
+      name: name,
+      kind: kind,
+      framework: framework,
+      port: port,
+      url: url,
+      emulatorUrl: emulatorUrl,
+      localUrl: localUrl,
+      isLive: isLive ?? this.isLive,
+      latencyMs: latencyMs ?? this.latencyMs,
+      starred: starred ?? this.starred,
+    );
+  }
+
+  factory LivePreview.fromBridgeJson(Map<String, dynamic> json) {
+    return LivePreview(
+      id: (json['id'] ?? 'prev-${json['port']}').toString(),
+      name: (json['name'] ?? 'Dev Server').toString(),
+      kind: PreviewKindX.fromApi((json['kind'] ?? 'web').toString()),
+      framework: (json['framework'] ?? 'HTTP').toString(),
+      port: (json['port'] as num?)?.toInt() ?? 8080,
+      url: (json['url'] ?? '').toString(),
+      emulatorUrl: (json['emulatorUrl'] ?? json['url'] ?? '').toString(),
+      localUrl: (json['localUrl'] ?? json['url'] ?? '').toString(),
+      isLive: (json['status'] ?? 'live') == 'live',
+      latencyMs: (json['latencyMs'] as num?)?.toInt() ?? 0,
+    );
+  }
+}

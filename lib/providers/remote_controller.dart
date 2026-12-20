@@ -12,19 +12,25 @@ class RemoteController extends ChangeNotifier {
     _hosts = List<HostNode>.from(SimulatorData.initialHosts());
     _activeHostId = _hosts.first.id;
     _sessions = List<RemoteSession>.from(SimulatorData.initialSessions());
+    _previews = List<LivePreview>.from(SimulatorData.initialPreviews());
     _selectedSessionId = _sessions.first.id;
+    _startRealtimeTicker();
   }
 
   final BridgeApiClient _api;
+  Timer? _realtimeTimer;
+  int _liveTick = 0;
 
   late List<HostNode> _hosts;
   late String _activeHostId;
   late List<RemoteSession> _sessions;
+  late List<LivePreview> _previews;
   String? _selectedSessionId;
 
   ThemeMode _themeMode = ThemeMode.dark;
   bool _isSyncing = false;
   bool _confirmCriticalActions = true;
+  bool _useEmulatorUrls = false;
   int _pollSeconds = 10;
   String? _lastError;
   DateTime _lastSyncedAt = DateTime.now();
@@ -33,6 +39,54 @@ class RemoteController extends ChangeNotifier {
   HostNode get activeHost =>
       _hosts.firstWhere((h) => h.id == _activeHostId, orElse: () => _hosts.first);
   List<RemoteSession> get sessions => List.unmodifiable(_sessions);
+  List<LivePreview> get previews => List.unmodifiable(_previews);
+  int get liveTick => _liveTick;
+  bool get useEmulatorUrls => _useEmulatorUrls;
+
+  void _startRealtimeTicker() {
+    _realtimeTimer?.cancel();
+    _realtimeTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+      _liveTick++;
+      var changed = false;
+      for (var i = 0; i < _sessions.length; i++) {
+        final s = _sessions[i];
+        if (s.state.isActive) {
+          _sessions[i] = RemoteSession(
+            id: s.id,
+            title: s.title,
+            project: s.project,
+            branch: s.branch,
+            summary: s.summary,
+            latestCommand: s.latestCommand,
+            state: s.state,
+            risk: s.risk,
+            surface: s.surface,
+            updatedAt: s.updatedAt,
+            elapsed: s.elapsed + const Duration(seconds: 2),
+            tokensUsed: s.tokensUsed,
+            tokenBudget: s.tokenBudget,
+            pinned: s.pinned,
+            starred: s.starred,
+            archived: s.archived,
+            tags: s.tags,
+            roadmap: s.roadmap,
+            traces: s.traces,
+            diffs: s.diffs,
+          );
+          changed = true;
+        }
+      }
+      if (changed || _liveTick % 3 == 0) {
+        notifyListeners();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _realtimeTimer?.cancel();
+    super.dispose();
+  }
   RemoteSession? get selectedSession {
     if (_selectedSessionId == null) return null;
     for (final s in _sessions) {
@@ -80,6 +134,47 @@ class RemoteController extends ChangeNotifier {
     _pollSeconds = seconds;
     notifyListeners();
   }
+
+  void setUseEmulatorUrls(bool value) {
+    _useEmulatorUrls = value;
+    notifyListeners();
+  }
+
+  void togglePreviewStar(String id) {
+    final idx = _previews.indexWhere((p) => p.id == id);
+    if (idx == -1) return;
+    _previews[idx] = _previews[idx].copyWith(starred: !_previews[idx].starred);
+    notifyListeners();
+  }
+
+  void addCustomPreview({
+    required String name,
+    required String url,
+    PreviewKind kind = PreviewKind.web,
+    String framework = 'Custom URL',
+  }) {
+    final clean = url.trim();
+    if (clean.isEmpty) return;
+    final parsed = Uri.tryParse(clean);
+    final port = parsed?.hasPort == true ? parsed!.port : 443;
+    final preview = LivePreview(
+      id: 'custom-${DateTime.now().millisecondsSinceEpoch}',
+      name: name.trim().isEmpty ? clean : name.trim(),
+      kind: kind,
+      framework: framework,
+      port: port,
+      url: clean,
+      emulatorUrl: clean.replaceAll('127.0.0.1', '10.0.2.2').replaceAll('localhost', '10.0.2.2'),
+      localUrl: clean,
+      isLive: true,
+      latencyMs: 1,
+    );
+    _previews = [preview, ..._previews];
+    notifyListeners();
+  }
+
+  String resolvePreviewUrl(LivePreview preview) =>
+      _useEmulatorUrls ? preview.emulatorUrl : preview.url;
 
   void clearError() {
     _lastError = null;
@@ -166,6 +261,11 @@ class RemoteController extends ChangeNotifier {
       } else {
         final items = await _api.listConversations(host);
         _sessions = items;
+        try {
+          _previews = await _api.listPreviews(host);
+        } catch (_) {
+          // Keep existing previews if bridge is older version without /api/previews.
+        }
         if (_sessions.isNotEmpty &&
             !_sessions.any((s) => s.id == _selectedSessionId)) {
           _selectedSessionId = _sessions.first.id;

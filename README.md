@@ -39,18 +39,24 @@
 | **Adaptive Multi-Platform UI** | Bottom `NavigationBar` on phones, `NavigationRail` on tablet/desktop, and split-pane master-detail view on wide screens (`>= 1040px`). |
 | **Desktop & IDE Companion Bridge** | Zero-dependency Python bridge (`bridge/antigravity_bridge.py`) proxying local `ConversationService` Connect HTTP+JSON endpoints with Bearer auth and optional UDP LAN discovery. |
 | **Built-in Simulator** | Explore the complete monitoring and approval workflow immediately without pairing a live laptop. |
+| **Live Device Previews** | Auto-scans running local dev servers (`3000`, `5173`, `8000`, `8080`, etc.) via `GET /api/previews` and launches Web, API, or Android URLs directly from your phone (`10.0.2.2` toggle for Android Emulator). |
+| **Realtime Telemetry** | Live pulsing heartbeat indicators, ticking elapsed timers on running tasks, smooth `AnimatedSwitcher` transitions, and SSE `/api/events` streaming from the companion bridge. |
 
 ---
 
 ## Android 13 Screenshots
 
-| Inbox (Dark) | Sessions (Dark) |
+| Home Dashboard (v0.2) | Live Device Previews (v0.2) |
 | :---: | :---: |
-| <img src="docs/screenshots/android_inbox.png" width="260" alt="Inbox Screen" /> | <img src="docs/screenshots/android_sessions.png" width="260" alt="Sessions Screen" /> |
+| <img src="docs/screenshots/android_home_v2.png" width="260" alt="Home Dashboard" /> | <img src="docs/screenshots/android_previews_v2.png" width="260" alt="Live Previews" /> |
 
-| Session Detail (Light) | Devices &amp; Pairing (Dark) |
+| Sessions (Dark) | Session Detail (Light) |
 | :---: | :---: |
-| <img src="docs/screenshots/android_detail.png" width="260" alt="Session Detail Screen" /> | <img src="docs/screenshots/android_devices.png" width="260" alt="Devices Screen" /> |
+| <img src="docs/screenshots/android_sessions.png" width="260" alt="Sessions Screen" /> | <img src="docs/screenshots/android_detail.png" width="260" alt="Session Detail Screen" /> |
+
+| Devices &amp; Pairing |
+| :---: |
+| <img src="docs/screenshots/android_devices.png" width="260" alt="Devices Screen" /> |
 
 ---
 

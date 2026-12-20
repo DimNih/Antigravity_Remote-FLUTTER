@@ -4,190 +4,384 @@ import '../../core/formatters.dart';
 import '../../core/theme.dart';
 import '../../models/antigravity_models.dart';
 import '../../providers/remote_controller.dart';
+import '../widgets/pulse_dot.dart';
 import '../widgets/session_row.dart';
-import '../widgets/status_widgets.dart';
+import 'previews_screen.dart';
 
-class InboxScreen extends StatelessWidget {
+class InboxScreen extends StatefulWidget {
   const InboxScreen({
     super.key,
     required this.controller,
     required this.onOpenSession,
+    required this.onOpenSessionsTab,
+    required this.onOpenPreviews,
     required this.onOpenDevices,
     required this.onNewTask,
   });
 
   final RemoteController controller;
   final ValueChanged<RemoteSession> onOpenSession;
+  final VoidCallback onOpenSessionsTab;
+  final VoidCallback onOpenPreviews;
   final VoidCallback onOpenDevices;
   final VoidCallback onNewTask;
 
   @override
+  State<InboxScreen> createState() => _InboxScreenState();
+}
+
+class _InboxScreenState extends State<InboxScreen> {
+  final _searchCtrl = TextEditingController();
+  final _heroCtrl = PageController(viewportFraction: 0.90);
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    _heroCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final c = widget.controller;
     final p = context.palette;
-    final attention = controller.attentionSessions;
-    final active = controller.activeSessions;
-    final recent = controller.completedSessions;
+    final query = _searchCtrl.text.trim().toLowerCase();
+    final attention = c.attentionSessions
+        .where(
+          (s) =>
+              query.isEmpty ||
+              s.title.toLowerCase().contains(query) ||
+              s.project.toLowerCase().contains(query),
+        )
+        .toList();
+    final active = c.activeSessions
+        .where(
+          (s) =>
+              query.isEmpty ||
+              s.title.toLowerCase().contains(query) ||
+              s.project.toLowerCase().contains(query),
+        )
+        .toList();
 
     return RefreshIndicator(
-      onRefresh: controller.refreshSessions,
+      onRefresh: c.refreshSessions,
+      color: p.accent,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
         children: [
+          // 1. Greeting header with amber avatar + live sync pulse
           Row(
             children: [
-              HostLatencyPill(host: controller.activeHost, onTap: onOpenDevices),
-              const Spacer(),
-              Text(
-                'synced ${Formatters.relativeTime(controller.lastSyncedAt)}',
-                style: AppTheme.monoStyle.copyWith(
-                  color: p.textMuted,
-                  fontSize: 11,
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: p.amber,
+                child: const Text(
+                  'D',
+                  style: TextStyle(
+                    color: Color(0xFF0F172A),
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Antigravity Remote',
+                      style: TextStyle(
+                        color: p.textPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    InkWell(
+                      onTap: widget.onOpenDevices,
+                      borderRadius: BorderRadius.circular(999),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          PulseDot(
+                            color: c.activeHost.online ? p.success : p.danger,
+                            size: 7,
+                            active: c.activeHost.online,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            c.activeHost.isSimulator
+                                ? 'Live Simulator · ${Formatters.relativeTime(c.lastSyncedAt)}'
+                                : '${c.activeHost.name} · ${c.activeHost.latencyMs}ms',
+                            style: AppTheme.monoStyle.copyWith(
+                              color: p.textMuted,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               IconButton(
-                onPressed: controller.isSyncing
-                    ? null
-                    : controller.refreshSessions,
-                tooltip: 'Refresh',
-                visualDensity: VisualDensity.compact,
-                icon: controller.isSyncing
-                    ? SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: p.accent,
-                        ),
-                      )
-                    : Icon(Icons.refresh_rounded, size: 18, color: p.textSecondary),
+                onPressed: () {
+                  final next = c.themeMode == ThemeMode.dark
+                      ? ThemeMode.light
+                      : ThemeMode.dark;
+                  c.setThemeMode(next);
+                },
+                tooltip: 'Toggle Theme',
+                icon: Icon(
+                  c.themeMode == ThemeMode.dark
+                      ? Icons.light_mode_outlined
+                      : Icons.dark_mode_outlined,
+                  color: p.textSecondary,
+                  size: 20,
+                ),
               ),
             ],
           ),
-          if (controller.lastError != null) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: p.danger.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: p.danger.withValues(alpha: 0.35)),
-              ),
+          const SizedBox(height: 16),
+
+          // 2. Compact 3-column bento bar + flush emerald action block
+          Container(
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: p.border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: IntrinsicHeight(
               child: Row(
                 children: [
-                  Icon(Icons.error_outline, size: 16, color: p.danger),
-                  const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      controller.lastError!,
-                      style: TextStyle(color: p.textPrimary, fontSize: 12),
+                    child: _BentoStatCell(
+                      label: 'Active',
+                      value: '${c.runningCount}',
+                      color: p.running,
+                      onTap: widget.onOpenSessionsTab,
                     ),
                   ),
-                  IconButton(
-                    onPressed: controller.clearError,
-                    icon: const Icon(Icons.close, size: 16),
-                    visualDensity: VisualDensity.compact,
+                  VerticalDivider(width: 1, color: p.border),
+                  Expanded(
+                    child: _BentoStatCell(
+                      label: 'Review',
+                      value: '${c.pendingCount}',
+                      color: c.pendingCount > 0 ? p.warning : p.textPrimary,
+                      onTap: widget.onOpenSessionsTab,
+                    ),
+                  ),
+                  VerticalDivider(width: 1, color: p.border),
+                  Expanded(
+                    child: _BentoStatCell(
+                      label: 'Previews',
+                      value: '${c.previews.length}',
+                      color: p.accent,
+                      onTap: widget.onOpenPreviews,
+                    ),
+                  ),
+                  InkWell(
+                    onTap: widget.onNewTask,
+                    child: Container(
+                      width: 68,
+                      color: p.accent,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.add_rounded, color: Colors.white, size: 22),
+                          SizedBox(height: 2),
+                          Text(
+                            'Run',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
-          ],
-          const SizedBox(height: 14),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final cols = constraints.maxWidth >= 560 ? 4 : 2;
-              final spacing = 8.0;
-              final itemWidth =
-                  (constraints.maxWidth - spacing * (cols - 1)) / cols;
-              final tiles = [
-                MetricTile(
-                  label: 'Needs Review',
-                  value: '${controller.pendingCount}',
-                  accent: controller.pendingCount > 0 ? p.warning : p.textPrimary,
+          ),
+          const SizedBox(height: 12),
+
+          // 3. Full-width pill search bar
+          TextField(
+            controller: _searchCtrl,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Search sessions, projects, or previews…',
+              prefixIcon: Icon(Icons.search_rounded, color: p.accent, size: 20),
+              suffixIcon: _searchCtrl.text.isEmpty
+                  ? null
+                  : IconButton(
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        setState(() {});
+                      },
+                      icon: const Icon(Icons.close_rounded, size: 17),
+                    ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // 4. Quick circular shortcuts row
+          SizedBox(
+            height: 78,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                _QuickCircle(
+                  icon: Icons.language_rounded,
+                  label: 'Live Web',
+                  color: p.accent,
+                  filled: true,
+                  onTap: widget.onOpenPreviews,
                 ),
-                MetricTile(
-                  label: 'Running',
-                  value: '${controller.runningCount}',
-                  accent: controller.runningCount > 0 ? p.running : p.textPrimary,
+                _QuickCircle(
+                  icon: Icons.desktop_windows_outlined,
+                  label: 'Desktop',
+                  color: p.brand,
+                  onTap: widget.onOpenDevices,
                 ),
-                MetricTile(
-                  label: 'Sessions',
-                  value: '${controller.sessions.length}',
+                _QuickCircle(
+                  icon: Icons.code_rounded,
+                  label: 'IDE Ext',
+                  color: p.running,
+                  onTap: widget.onOpenDevices,
                 ),
-                MetricTile(
-                  label: 'Online Hosts',
-                  value:
-                      '${controller.hosts.where((h) => h.online).length}/${controller.hosts.length}',
-                  accent: p.success,
+                _QuickCircle(
+                  icon: Icons.rocket_launch_outlined,
+                  label: 'New Task',
+                  color: p.amber,
+                  onTap: widget.onNewTask,
                 ),
-              ];
-              return Wrap(
-                spacing: spacing,
-                runSpacing: spacing,
-                children: [
-                  for (final tile in tiles) SizedBox(width: itemWidth, child: tile),
-                ],
-              );
-            },
+                _QuickCircle(
+                  icon: Icons.sync_rounded,
+                  label: 'Sync Now',
+                  color: p.success,
+                  onTap: c.refreshSessions,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // 5. Peeking horizontal hero carousel
+          SizedBox(
+            height: 142,
+            child: PageView(
+              controller: _heroCtrl,
+              padEnds: false,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: _HeroCard(
+                    gradient: [p.accent, const Color(0xFF047857)],
+                    badge: c.runningCount > 0 ? 'LIVE EXECUTION' : 'READY',
+                    title: active.isNotEmpty
+                        ? active.first.title
+                        : 'Launch a new agent task',
+                    subtitle: active.isNotEmpty
+                        ? 'Elapsed ${Formatters.elapsed(active.first.elapsed)} · ${active.first.project}'
+                        : 'Dispatch prompts to Desktop or IDE hosts',
+                    ctaLabel: active.isNotEmpty ? 'Inspect Live' : 'New Task',
+                    onTap: () {
+                      if (active.isNotEmpty) {
+                        widget.onOpenSession(active.first);
+                      } else {
+                        widget.onNewTask();
+                      }
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: _HeroCard(
+                    gradient: [p.brand, const Color(0xFF3730A3)],
+                    badge: 'REMOTE PREVIEW',
+                    title: 'Open Web & API on Phone',
+                    subtitle:
+                        '${c.previews.length} live servers ready to launch instantly',
+                    ctaLabel: 'Open Previews',
+                    onTap: widget.onOpenPreviews,
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 20),
-          if (attention.isNotEmpty) ...[
-            _SectionHeader(
-              title: 'Needs Attention',
-              count: attention.length,
-              dotColor: p.warning,
+
+          // 6. Live Previews horizontal peeking row
+          _SectionTitleRow(
+            title: 'Live Previews',
+            actionLabel: 'See All',
+            onAction: widget.onOpenPreviews,
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 138,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: c.previews.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final prev = c.previews[index];
+                return _PreviewMiniCard(
+                  preview: prev,
+                  onTap: () => openPreviewUrl(
+                    context,
+                    c.resolvePreviewUrl(prev),
+                  ),
+                  onStar: () => c.togglePreviewStar(prev.id),
+                );
+              },
             ),
-            const SizedBox(height: 8),
+          ),
+          const SizedBox(height: 20),
+
+          // 7. Needs Attention
+          if (attention.isNotEmpty) ...[
+            _SectionTitleRow(
+              title: 'Needs Attention (${attention.length})',
+              actionLabel: 'View All',
+              onAction: widget.onOpenSessionsTab,
+            ),
+            const SizedBox(height: 10),
             for (final s in attention) ...[
               SessionRow(
                 session: s,
-                selected: controller.selectedSession?.id == s.id,
-                onTap: () => onOpenSession(s),
-                onPinTap: () => controller.togglePin(s.id),
+                selected: c.selectedSession?.id == s.id,
+                onTap: () => widget.onOpenSession(s),
+                onPinTap: () => c.togglePin(s.id),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
             ],
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
           ],
-          _SectionHeader(
-            title: 'Active Runs',
-            count: active.length,
-            dotColor: p.running,
+
+          // 8. Active Runs
+          _SectionTitleRow(
+            title: 'Active Runs (${active.length})',
+            actionLabel: 'Sessions',
+            onAction: widget.onOpenSessionsTab,
           ),
-          const SizedBox(height: 8),
-          if (active.isEmpty)
-            _EmptyCard(
-              message: 'No agents actively executing on this host.',
-              actionLabel: 'New task',
-              onAction: onNewTask,
-            )
-          else
-            for (final s in active) ...[
-              SessionRow(
-                session: s,
-                selected: controller.selectedSession?.id == s.id,
-                onTap: () => onOpenSession(s),
-                onPinTap: () => controller.togglePin(s.id),
-              ),
-              const SizedBox(height: 8),
-            ],
-          if (recent.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _SectionHeader(
-              title: 'Recent',
-              count: recent.length,
-              dotColor: p.success,
+          const SizedBox(height: 10),
+          for (final s in active) ...[
+            SessionRow(
+              session: s,
+              selected: c.selectedSession?.id == s.id,
+              onTap: () => widget.onOpenSession(s),
+              onPinTap: () => c.togglePin(s.id),
             ),
-            const SizedBox(height: 8),
-            for (final s in recent) ...[
-              SessionRow(
-                session: s,
-                selected: controller.selectedSession?.id == s.id,
-                onTap: () => onOpenSession(s),
-                onPinTap: () => controller.togglePin(s.id),
-              ),
-              const SizedBox(height: 8),
-            ],
+            const SizedBox(height: 10),
           ],
         ],
       ),
@@ -195,80 +389,375 @@ class InboxScreen extends StatelessWidget {
   }
 }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({
-    required this.title,
-    required this.count,
-    required this.dotColor,
+class _BentoStatCell extends StatelessWidget {
+  const _BentoStatCell({
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.onTap,
   });
 
-  final String title;
-  final int count;
-  final Color dotColor;
+  final String label;
+  final String value;
+  final Color color;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Row(
-      children: [
-        Container(
-          width: 6,
-          height: 6,
-          decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                color: p.textMuted,
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 4),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: Text(
+                value,
+                key: ValueKey(value),
+                style: AppTheme.monoStyle.copyWith(
+                  color: color,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 8),
-        Text(
-          title,
-          style: TextStyle(
-            color: p.textSecondary,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.2,
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          '$count',
-          style: AppTheme.monoStyle.copyWith(color: p.textMuted, fontSize: 11),
-        ),
-      ],
+      ),
     );
   }
 }
 
-class _EmptyCard extends StatelessWidget {
-  const _EmptyCard({
-    required this.message,
+class _QuickCircle extends StatelessWidget {
+  const _QuickCircle({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+    this.filled = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.only(right: 16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                color: filled ? color : p.surface,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: filled ? color : p.border,
+                  width: 1,
+                ),
+              ),
+              child: Icon(
+                icon,
+                color: filled ? Colors.white : color,
+                size: 22,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              style: TextStyle(
+                color: p.textSecondary,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({
+    required this.gradient,
+    required this.badge,
+    required this.title,
+    required this.subtitle,
+    required this.ctaLabel,
+    required this.onTap,
+  });
+
+  final List<Color> gradient;
+  final String badge;
+  final String title;
+  final String subtitle;
+  final String ctaLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: gradient,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              badge,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.6,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.2,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.88),
+              fontSize: 12,
+            ),
+          ),
+          const Spacer(),
+          FilledButton(
+            onPressed: onTap,
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: gradient.first,
+              shape: const StadiumBorder(),
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            ),
+            child: Text(
+              ctaLabel,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionTitleRow extends StatelessWidget {
+  const _SectionTitleRow({
+    required this.title,
     required this.actionLabel,
     required this.onAction,
   });
 
-  final String message;
+  final String title;
   final String actionLabel;
   final VoidCallback onAction;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: p.border),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              message,
-              style: TextStyle(color: p.textMuted, fontSize: 13),
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyle(
+              color: p.textPrimary,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.2,
             ),
           ),
-          TextButton(onPressed: onAction, child: Text(actionLabel)),
-        ],
-      ),
+        ),
+        InkWell(
+          onTap: onAction,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Text(
+              actionLabel,
+              style: TextStyle(
+                color: p.accent,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
 
+class _PreviewMiniCard extends StatelessWidget {
+  const _PreviewMiniCard({
+    required this.preview,
+    required this.onTap,
+    required this.onStar,
+  });
+
+  final LivePreview preview;
+  final VoidCallback onTap;
+  final VoidCallback onStar;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        width: 172,
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: p.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      p.surfaceElevated,
+                      p.accent.withValues(alpha: 0.14),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: Stack(
+                  children: [
+                    Center(
+                      child: Icon(
+                        preview.kind.icon,
+                        size: 32,
+                        color: p.accent.withValues(alpha: 0.85),
+                      ),
+                    ),
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: GestureDetector(
+                        onTap: onStar,
+                        child: Icon(
+                          preview.starred
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded,
+                          size: 18,
+                          color: preview.starred ? p.danger : p.textMuted,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 0,
+                      left: 0,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.amber,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'LIVE · ${preview.latencyMs}ms',
+                          style: AppTheme.monoStyle.copyWith(
+                            color: const Color(0xFF0F172A),
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    preview.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: p.textPrimary,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    '${preview.framework} · :${preview.port}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.monoStyle.copyWith(
+                      color: p.textMuted,
+                      fontSize: 10.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

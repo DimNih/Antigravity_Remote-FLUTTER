@@ -152,6 +152,24 @@ class BridgeApiClient {
     }
   }
 
+  Future<List<LivePreview>> listPreviews(HostNode host) async {
+    final resp = await _client
+        .get(_uri(host, '/api/previews'), headers: _headers(host))
+        .timeout(const Duration(seconds: 5));
+    if (resp.statusCode != 200) {
+      throw BridgeApiException(
+        _extractError(resp.body),
+        statusCode: resp.statusCode,
+      );
+    }
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    final list = (data['previews'] as List?) ?? const [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(LivePreview.fromBridgeJson)
+        .toList();
+  }
+
   Future<void> deleteConversation(HostNode host, String conversationId) async {
     final resp = await _client
         .delete(

@@ -296,4 +296,57 @@ class SimulatorData {
       ),
     ];
   }
+
+  static List<LivePreview> initialPreviews() => const [
+    LivePreview(
+      id: 'sim-prev-vite',
+      name: 'Portfolio Web',
+      kind: PreviewKind.web,
+      framework: 'Vite + React',
+      port: 5173,
+      url: 'https://flutter.dev',
+      emulatorUrl: 'http://10.0.2.2:5173',
+      localUrl: 'http://127.0.0.1:5173',
+      isLive: true,
+      latencyMs: 4,
+      starred: true,
+    ),
+    LivePreview(
+      id: 'sim-prev-flutter-web',
+      name: 'Antigravity Web UI',
+      kind: PreviewKind.web,
+      framework: 'Flutter Web',
+      port: 8080,
+      url: 'https://antigravity.google',
+      emulatorUrl: 'http://10.0.2.2:8080',
+      localUrl: 'http://127.0.0.1:8080',
+      isLive: true,
+      latencyMs: 3,
+      starred: true,
+    ),
+    LivePreview(
+      id: 'sim-prev-api',
+      name: 'Companion Bridge API',
+      kind: PreviewKind.api,
+      framework: 'Python REST + SSE',
+      port: 8787,
+      url: 'http://10.0.2.2:8787/api/health',
+      emulatorUrl: 'http://10.0.2.2:8787/api/health',
+      localUrl: 'http://127.0.0.1:8787/api/health',
+      isLive: true,
+      latencyMs: 5,
+    ),
+    LivePreview(
+      id: 'sim-prev-android',
+      name: 'Android 13 Build',
+      kind: PreviewKind.android,
+      framework: 'Flutter APK (API 33)',
+      port: 5554,
+      url: 'https://github.com/DimNih/Antigravity_Remote',
+      emulatorUrl: 'https://github.com/DimNih/Antigravity_Remote',
+      localUrl: 'https://github.com/DimNih/Antigravity_Remote',
+      isLive: true,
+      latencyMs: 2,
+    ),
+  ];
 }

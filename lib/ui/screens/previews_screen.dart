@@ -1,0 +1,397 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/theme.dart';
+import '../../models/antigravity_models.dart';
+import '../../providers/remote_controller.dart';
+import '../widgets/pulse_dot.dart';
+
+Future<void> openPreviewUrl(BuildContext context, String rawUrl) async {
+  final uri = Uri.tryParse(rawUrl);
+  if (uri == null || !(uri.hasScheme)) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Invalid URL: $rawUrl')),
+    );
+    return;
+  }
+  final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  if (!ok && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Could not open $rawUrl')),
+    );
+  }
+}
+
+class PreviewsScreen extends StatelessWidget {
+  const PreviewsScreen({super.key, required this.controller});
+
+  final RemoteController controller;
+
+  Future<void> _showAddPreviewDialog(BuildContext context) async {
+    final nameCtrl = TextEditingController();
+    final urlCtrl = TextEditingController(text: 'http://192.168.1.');
+    final fwCtrl = TextEditingController(text: 'Web Dev Server');
+    var kind = PreviewKind.web;
+
+    final added = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('Add Live Preview'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Project name',
+                  hintText: 'e.g. Portfolio Vite App',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: urlCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'URL',
+                  hintText: 'http://192.168.1.15:5173',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: fwCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Framework / label',
+                  hintText: 'Next.js, Flutter Web, FastAPI…',
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final k in PreviewKind.values)
+                    ChoiceChip(
+                      label: Text(k.label),
+                      selected: kind == k,
+                      onSelected: (_) => setState(() => kind = k),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Add Preview'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (added == true && urlCtrl.text.trim().isNotEmpty) {
+      controller.addCustomPreview(
+        name: nameCtrl.text,
+        url: urlCtrl.text,
+        kind: kind,
+        framework: fwCtrl.text.trim().isEmpty ? 'Custom' : fwCtrl.text.trim(),
+      );
+    }
+    nameCtrl.dispose();
+    urlCtrl.dispose();
+    fwCtrl.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final previews = controller.previews;
+    return RefreshIndicator(
+      onRefresh: controller.refreshSessions,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  p.accent.withValues(alpha: 0.92),
+                  p.brand.withValues(alpha: 0.88),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Live Device Previews',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Open running Web, API, or Android dev servers directly from your phone or browser.',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.9),
+                          fontSize: 12,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                FilledButton(
+                  onPressed: () => _showAddPreviewDialog(context),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: p.accent,
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                  ),
+                  child: const Text(
+                    '+ Add URL',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: p.border),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.phone_android_rounded, size: 18, color: p.accent),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Use Android Emulator URL (10.0.2.2)',
+                        style: TextStyle(
+                          color: p.textPrimary,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        controller.useEmulatorUrls
+                            ? 'Opening host services via 10.0.2.2'
+                            : 'Opening host services via LAN / HTTPS URL',
+                        style: TextStyle(color: p.textMuted, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+                Switch(
+                  value: controller.useEmulatorUrls,
+                  onChanged: controller.setUseEmulatorUrls,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          for (final prev in previews) ...[
+            _PreviewListCard(
+              preview: prev,
+              resolvedUrl: controller.resolvePreviewUrl(prev),
+              onOpen: () => openPreviewUrl(
+                context,
+                controller.resolvePreviewUrl(prev),
+              ),
+              onCopy: () {
+                Clipboard.setData(
+                  ClipboardData(text: controller.resolvePreviewUrl(prev)),
+                );
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Preview URL copied')),
+                );
+              },
+              onStar: () => controller.togglePreviewStar(prev.id),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PreviewListCard extends StatelessWidget {
+  const _PreviewListCard({
+    required this.preview,
+    required this.resolvedUrl,
+    required this.onOpen,
+    required this.onCopy,
+    required this.onStar,
+  });
+
+  final LivePreview preview;
+  final String resolvedUrl;
+  final VoidCallback onOpen;
+  final VoidCallback onCopy;
+  final VoidCallback onStar;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final badgeColor = preview.isLive ? p.success : p.textMuted;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: p.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: p.accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(preview.kind.icon, color: p.accent, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      preview.name,
+                      style: TextStyle(
+                        color: p.textPrimary,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${preview.framework} · :${preview.port}',
+                      style: AppTheme.monoStyle.copyWith(
+                        color: p.textMuted,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: p.amber.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    PulseDot(
+                      color: badgeColor,
+                      size: 6,
+                      active: preview.isLive,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      preview.isLive ? '${preview.latencyMs}ms' : 'off',
+                      style: AppTheme.monoStyle.copyWith(
+                        color: p.amber,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: onStar,
+                icon: Icon(
+                  preview.starred ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  size: 19,
+                  color: preview.starred ? p.danger : p.textMuted,
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: p.codeBg,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: p.border),
+            ),
+            child: Text(
+              resolvedUrl,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.monoStyle.copyWith(
+                color: p.textSecondary,
+                fontSize: 11.5,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: onCopy,
+                  icon: const Icon(Icons.copy_rounded, size: 15),
+                  label: const Text('Copy URL'),
+                  style: OutlinedButton.styleFrom(
+                    shape: const StadiumBorder(),
+                    side: BorderSide(color: p.borderStrong),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: onOpen,
+                  icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                  label: const Text('Open Live'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: p.accent,
+                    foregroundColor: Colors.white,
+                    shape: const StadiumBorder(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+

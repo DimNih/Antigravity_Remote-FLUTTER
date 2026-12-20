@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Semantic color tokens inspired by Linear Mobile, Termius, and GitHub Mobile.
-/// Uses subtle tonal elevation and 1px hairline borders instead of heavy shadows.
+/// Hybrid palette blending Linear/Termius precision with the fresh, tactile
+/// emerald + soft-amber + rounded-bento warmth of modern mobile apps.
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {
   const AppPalette({
@@ -14,9 +14,11 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.textSecondary,
     required this.textMuted,
     required this.accent,
+    required this.brand,
     required this.running,
     required this.success,
     required this.warning,
+    required this.amber,
     required this.danger,
     required this.codeBg,
   });
@@ -30,44 +32,50 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color textSecondary;
   final Color textMuted;
   final Color accent;
+  final Color brand;
   final Color running;
   final Color success;
   final Color warning;
+  final Color amber;
   final Color danger;
   final Color codeBg;
 
   static const AppPalette dark = AppPalette(
-    canvas: Color(0xFF08090A),
-    surface: Color(0xFF111316),
-    surfaceElevated: Color(0xFF16181D),
-    border: Color(0xFF22262E),
-    borderStrong: Color(0xFF303642),
-    textPrimary: Color(0xFFF7F8F8),
-    textSecondary: Color(0xFFB4BCD0),
-    textMuted: Color(0xFF8A8F98),
-    accent: Color(0xFF5E6AD2),
+    canvas: Color(0xFF0A0D12),
+    surface: Color(0xFF121720),
+    surfaceElevated: Color(0xFF19202C),
+    border: Color(0xFF232C3B),
+    borderStrong: Color(0xFF334055),
+    textPrimary: Color(0xFFF5F7FA),
+    textSecondary: Color(0xFFBCC6D6),
+    textMuted: Color(0xFF8391A7),
+    accent: Color(0xFF10B981), // Fresh emerald primary action
+    brand: Color(0xFF5E6AD2),  // Subtle indigo secondary
     running: Color(0xFF38BDF8),
-    success: Color(0xFF4CB782),
-    warning: Color(0xFFF2994A),
-    danger: Color(0xFFEB5757),
-    codeBg: Color(0xFF0D0F13),
+    success: Color(0xFF22C55E),
+    warning: Color(0xFFF59E0B),
+    amber: Color(0xFFFBBF24),
+    danger: Color(0xFFEF4444),
+    codeBg: Color(0xFF0D1118),
   );
 
   static const AppPalette light = AppPalette(
-    canvas: Color(0xFFF6F8FA),
+    canvas: Color(0xFFF5F7FA),
     surface: Color(0xFFFFFFFF),
-    surfaceElevated: Color(0xFFF0F3F6),
-    border: Color(0xFFD0D7DE),
-    borderStrong: Color(0xFFAFB8C1),
-    textPrimary: Color(0xFF1F2328),
-    textSecondary: Color(0xFF424A53),
-    textMuted: Color(0xFF656D76),
-    accent: Color(0xFF5E6AD2),
+    surfaceElevated: Color(0xFFEEF2F6),
+    border: Color(0xFFE2E8F0),
+    borderStrong: Color(0xFFCBD5E1),
+    textPrimary: Color(0xFF0F172A),
+    textSecondary: Color(0xFF334155),
+    textMuted: Color(0xFF64748B),
+    accent: Color(0xFF059669), // Crisp emerald on white
+    brand: Color(0xFF4F46E5),
     running: Color(0xFF0284C7),
-    success: Color(0xFF1A7F37),
-    warning: Color(0xFFBC4C00),
-    danger: Color(0xFFCF222E),
-    codeBg: Color(0xFFF3F4F6),
+    success: Color(0xFF16A34A),
+    warning: Color(0xFFD97706),
+    amber: Color(0xFFF59E0B),
+    danger: Color(0xFFDC2626),
+    codeBg: Color(0xFFF1F5F9),
   );
 
   @override
@@ -81,9 +89,11 @@ class AppPalette extends ThemeExtension<AppPalette> {
     Color? textSecondary,
     Color? textMuted,
     Color? accent,
+    Color? brand,
     Color? running,
     Color? success,
     Color? warning,
+    Color? amber,
     Color? danger,
     Color? codeBg,
   }) {
@@ -97,9 +107,11 @@ class AppPalette extends ThemeExtension<AppPalette> {
       textSecondary: textSecondary ?? this.textSecondary,
       textMuted: textMuted ?? this.textMuted,
       accent: accent ?? this.accent,
+      brand: brand ?? this.brand,
       running: running ?? this.running,
       success: success ?? this.success,
       warning: warning ?? this.warning,
+      amber: amber ?? this.amber,
       danger: danger ?? this.danger,
       codeBg: codeBg ?? this.codeBg,
     );
@@ -118,9 +130,11 @@ class AppPalette extends ThemeExtension<AppPalette> {
       textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
       textMuted: Color.lerp(textMuted, other.textMuted, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
+      brand: Color.lerp(brand, other.brand, t)!,
       running: Color.lerp(running, other.running, t)!,
       success: Color.lerp(success, other.success, t)!,
       warning: Color.lerp(warning, other.warning, t)!,
+      amber: Color.lerp(amber, other.amber, t)!,
       danger: Color.lerp(danger, other.danger, t)!,
       codeBg: Color.lerp(codeBg, other.codeBg, t)!,
     );
@@ -149,7 +163,7 @@ class AppTheme {
       brightness: brightness,
       primary: p.accent,
       onPrimary: Colors.white,
-      secondary: p.success,
+      secondary: p.brand,
       onSecondary: Colors.white,
       error: p.danger,
       onError: Colors.white,
@@ -176,7 +190,7 @@ class AppTheme {
         titleTextStyle: TextStyle(
           color: p.textPrimary,
           fontSize: 18,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
         ),
       ),
@@ -185,59 +199,77 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: p.border, width: 1),
         ),
       ),
+      chipTheme: ChipThemeData(
+        backgroundColor: p.surface,
+        selectedColor: p.accent.withValues(alpha: 0.16),
+        side: BorderSide(color: p.border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+        labelStyle: TextStyle(
+          color: p.textSecondary,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+        secondaryLabelStyle: TextStyle(
+          color: p.accent,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+        checkmarkColor: p.accent,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: p.surfaceElevated,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-        hintStyle: TextStyle(color: p.textMuted, fontSize: 14),
+        fillColor: p.surface,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        hintStyle: TextStyle(color: p.textMuted, fontSize: 13.5),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(999),
           borderSide: BorderSide(color: p.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(999),
           borderSide: BorderSide(color: p.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: p.accent, width: 1.4),
+          borderRadius: BorderRadius.circular(999),
+          borderSide: BorderSide(color: p.accent, width: 1.5),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        height: 64,
-        indicatorColor: p.accent.withValues(alpha: 0.16),
+        height: 66,
+        indicatorColor: p.accent.withValues(alpha: 0.14),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontSize: 11,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected ? p.textPrimary : p.textMuted,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? p.accent : p.textMuted,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
-            size: 20,
+            size: 21,
             color: selected ? p.accent : p.textMuted,
           );
         }),
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: p.surface,
-        indicatorColor: p.accent.withValues(alpha: 0.16),
-        selectedIconTheme: IconThemeData(color: p.accent, size: 20),
-        unselectedIconTheme: IconThemeData(color: p.textMuted, size: 20),
+        indicatorColor: p.accent.withValues(alpha: 0.14),
+        selectedIconTheme: IconThemeData(color: p.accent, size: 21),
+        unselectedIconTheme: IconThemeData(color: p.textMuted, size: 21),
         selectedLabelTextStyle: TextStyle(
-          color: p.textPrimary,
+          color: p.accent,
           fontSize: 12,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
         ),
         unselectedLabelTextStyle: TextStyle(
           color: p.textMuted,
@@ -249,14 +281,14 @@ class AppTheme {
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
           side: BorderSide(color: p.border),
         ),
       ),
@@ -264,7 +296,7 @@ class AppTheme {
         backgroundColor: p.surfaceElevated,
         contentTextStyle: TextStyle(color: p.textPrimary, fontSize: 13),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
           side: BorderSide(color: p.borderStrong),
         ),
         behavior: SnackBarBehavior.floating,
@@ -272,4 +304,3 @@ class AppTheme {
     );
   }
 }
-
