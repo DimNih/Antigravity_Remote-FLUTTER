@@ -45,6 +45,7 @@
 | **Custom Brand & Responsive UI** | Custom emerald-to-indigo app logo across Android, Web, Windows `.ico`, and in-app headers; `ResponsiveFrame` (`maxWidth: 1120`) with adaptive 2-column grids on tablet/desktop/web. |
 | **Built-in Simulator** | Explore the complete monitoring and approval workflow immediately without pairing a live laptop. |
 | **Live Device Previews** | Auto-scans running local dev servers (`3000`, `5173`, `8000`, `8080`, etc.) via `GET /api/previews` and launches Web, API, or Android URLs directly from your phone (`10.0.2.2` toggle for Android Emulator). |
+| **Desktop Projects & Emulator Viewer** | Browse local project folders (`GET /api/projects`), open them in Antigravity/VS Code (`POST /api/projects/open`), launch Android AVDs on the host desktop (`POST /api/emulator/launch`), and view live PNG frames (`GET /api/emulator/frame`). |
 | **Realtime Telemetry** | Live pulsing heartbeat indicators, ticking elapsed timers on running tasks, smooth `AnimatedSwitcher` transitions, and SSE `/api/events` streaming from the companion bridge. |
 
 ---

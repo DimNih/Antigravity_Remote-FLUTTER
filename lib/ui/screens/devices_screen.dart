@@ -94,6 +94,86 @@ class DevicesScreen extends StatelessWidget {
     tokenCtrl.dispose();
   }
 
+  Future<void> _showEmulatorViewer(BuildContext context) async {
+    var nonce = DateTime.now().millisecondsSinceEpoch;
+    final p = context.palette;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) {
+          final isSim = controller.activeHost.isSimulator;
+          return AlertDialog(
+            title: Row(
+              children: [
+                const Icon(Icons.cast_rounded, size: 18),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text('Emulator Screen Viewer', style: TextStyle(fontSize: 16)),
+                ),
+                IconButton(
+                  tooltip: 'Refresh Frame',
+                  onPressed: () => setState(
+                    () => nonce = DateTime.now().millisecondsSinceEpoch,
+                  ),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 280,
+              height: 460,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: isSim
+                    ? Container(
+                        color: p.codeBg,
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Image.asset('assets/preview_web.png'),
+                            const SizedBox(height: 14),
+                            Text(
+                              'Live Emulator Stream Ready',
+                              style: TextStyle(
+                                color: p.textPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Connect a live bridge host to stream real PNG frames from GET /api/emulator/frame.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: p.textMuted, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Image.network(
+                        controller.emulatorFrameUrl(nonce: nonce),
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => Center(
+                          child: Text(
+                            'No live frame available.\nLaunch an emulator on the desktop first.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: p.textMuted, fontSize: 12),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Close'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -132,6 +212,142 @@ class DevicesScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
         ],
+        const SizedBox(height: 16),
+        Text(
+          'Desktop Projects & IDE Launcher',
+          style: TextStyle(
+            color: p.textSecondary,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 8),
+        for (final proj in controller.projects) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: p.border),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.folder_outlined, color: p.accent, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        proj.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: p.textPrimary,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        '${proj.stack} · ${proj.path}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.monoStyle.copyWith(
+                          color: p.textMuted,
+                          fontSize: 10.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    final msg = await controller.openProjectOnHost(proj);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showSnackBar(SnackBar(content: Text(msg)));
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    shape: const StadiumBorder(),
+                    side: BorderSide(color: p.borderStrong),
+                  ),
+                  child: const Text('Open IDE', style: TextStyle(fontSize: 11.5)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        const SizedBox(height: 10),
+        Text(
+          'Android Emulator (Remote Host)',
+          style: TextStyle(
+            color: p.textSecondary,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: p.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.phone_android_rounded, color: p.accent, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      controller.emulatorStatus.booted
+                          ? 'Emulator live (${controller.emulatorStatus.runningDevices.join(', ')})'
+                          : 'No emulator running',
+                      style: TextStyle(
+                        color: p.textPrimary,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: () => _showEmulatorViewer(context),
+                    icon: const Icon(Icons.cast_rounded, size: 15),
+                    label: const Text('Screen Viewer'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final avd in controller.emulatorStatus.availableAvds)
+                    ActionChip(
+                      avatar: const Icon(Icons.play_arrow_rounded, size: 16),
+                      label: Text(avd, style: const TextStyle(fontSize: 11.5)),
+                      onPressed: () async {
+                        final msg = await controller.launchHostEmulator(avd);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(
+                            context,
+                          ).showSnackBar(SnackBar(content: Text(msg)));
+                        }
+                      },
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.all(14),

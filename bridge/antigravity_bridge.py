@@ -20,8 +20,10 @@ import os
 import pathlib
 import platform
 import secrets
+import shutil
 import socket
 import socketserver
+import subprocess
 import sys
 import threading
 import time
@@ -46,6 +48,7 @@ class BridgeConfig:
     ls_address: str = ""
     csrf_token: str = ""
     app_data_dir: str = ""
+    workspace_root: str = ""
     demo: bool = False
     enable_discovery: bool = True
 
@@ -61,6 +64,14 @@ class BridgeConfig:
         if not self.app_data_dir:
             default_dir = pathlib.Path.home() / ".gemini" / "antigravity"
             self.app_data_dir = os.environ.get("ANTIGRAVITY_APP_DATA_DIR", str(default_dir))
+        if not self.workspace_root:
+            candidates = [
+                pathlib.Path.home() / "Documents" / "PROJEK SAYA",
+                pathlib.Path.home() / "Documents",
+                pathlib.Path.home(),
+            ]
+            chosen = next((c for c in candidates if c.is_dir()), pathlib.Path.home())
+            self.workspace_root = str(chosen)
 
 
 class ConversationServiceClient:
@@ -293,6 +304,128 @@ def scan_local_previews(lan_ip: str | None = None, demo: bool = False) -> list[d
     return previews
 
 
+def list_workspace_projects(root: str, demo: bool = False) -> list[dict[str, Any]]:
+    """List project directories inside workspace_root with detected stack hints."""
+    if demo:
+        return [
+            {
+                "name": "Antigravity_Remote",
+                "path": str(pathlib.Path(root) / "Antigravity_Remote"),
+                "stack": "Flutter",
+            },
+            {
+                "name": "FuryCube_G11-Linux",
+                "path": str(pathlib.Path(root) / "FuryCube_G11-Linux"),
+                "stack": "Python / Android",
+            },
+            {
+                "name": "Portfolio-Web",
+                "path": str(pathlib.Path(root) / "Portfolio-Web"),
+                "stack": "Vite / React",
+            },
+        ]
+
+    base = pathlib.Path(root)
+    if not base.is_dir():
+        return []
+    projects: list[dict[str, Any]] = []
+    for entry in sorted(base.iterdir(), key=lambda p: p.name.lower()):
+        if not entry.is_dir() or entry.name.startswith("."):
+            continue
+        stack = "Folder"
+        if (entry / "pubspec.yaml").is_file():
+            stack = "Flutter"
+        elif (entry / "package.json").is_file():
+            stack = "Node / Web"
+        elif (entry / "pyproject.toml").is_file() or (entry / "requirements.txt").is_file():
+            stack = "Python"
+        elif (entry / "build.gradle.kts").is_file() or (entry / "android").is_dir():
+            stack = "Android"
+        projects.append({"name": entry.name, "path": str(entry), "stack": stack})
+    return projects[:50]
+
+
+def _resolve_adb() -> str | None:
+    found = shutil.which("adb")
+    if found:
+        return found
+    candidate = pathlib.Path.home() / "Android" / "Sdk" / "platform-tools" / "adb"
+    return str(candidate) if candidate.is_file() else None
+
+
+def _resolve_emulator() -> str | None:
+    found = shutil.which("emulator")
+    if found:
+        return found
+    candidate = pathlib.Path.home() / "Android" / "Sdk" / "emulator" / "emulator"
+    return str(candidate) if candidate.is_file() else None
+
+
+def get_emulator_status(demo: bool = False) -> dict[str, Any]:
+    """Return available AVDs and active adb emulator device state."""
+    if demo:
+        return {
+            "availableAvds": ["GoogleAI_API33", "Medium_Phone_API_37.0"],
+            "runningDevices": ["emulator-5554"],
+            "booted": True,
+            "source": "demo",
+        }
+
+    avds: list[str] = []
+    emu_bin = _resolve_emulator()
+    if emu_bin:
+        try:
+            out = subprocess.check_output([emu_bin, "-list-avds"], timeout=4, text=True)
+            avds = [line.strip() for line in out.splitlines() if line.strip()]
+        except (subprocess.SubprocessError, OSError):
+            pass
+
+    running: list[str] = []
+    adb_bin = _resolve_adb()
+    if adb_bin:
+        try:
+            out = subprocess.check_output([adb_bin, "devices"], timeout=4, text=True)
+            for line in out.splitlines()[1:]:
+                parts = line.split()
+                if len(parts) >= 2 and parts[1] == "device":
+                    running.append(parts[0])
+        except (subprocess.SubprocessError, OSError):
+            pass
+
+    return {
+        "availableAvds": avds,
+        "runningDevices": running,
+        "booted": len(running) > 0,
+        "source": "live",
+    }
+
+
+def open_desktop_target(target_path: str, app: str = "antigravity") -> dict[str, Any]:
+    """Open a project folder in Antigravity, VS Code, Cursor, or OS file manager."""
+    resolved = pathlib.Path(target_path).expanduser().resolve()
+    if not resolved.exists():
+        raise FileNotFoundError(f"Path not found: {resolved}")
+
+    cmd_candidates = {
+        "antigravity": ["antigravity", "code"],
+        "vscode": ["code", "codium"],
+        "cursor": ["cursor", "code"],
+        "files": ["xdg-open" if platform.system().lower() == "linux" else "explorer"],
+    }.get(app, ["code"])
+
+    binary = next((shutil.which(c) for c in cmd_candidates if shutil.which(c)), None)
+    if not binary:
+        return {"launched": False, "app": app, "path": str(resolved), "message": "No supported IDE CLI found in PATH"}
+
+    subprocess.Popen(
+        [binary, str(resolved)],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    return {"launched": True, "app": pathlib.Path(binary).name, "path": str(resolved)}
+
+
 class BridgeState:
     def __init__(self, config: BridgeConfig) -> None:
         self.config = config
@@ -376,6 +509,46 @@ def make_handler(state: BridgeState) -> type[http.server.BaseHTTPRequestHandler]
 
             if not self._is_authorized(parsed):
                 self._send_json(401, {"error": "Unauthorized. Provide Bearer token."})
+                return
+
+            if path == "/api/projects":
+                projects = list_workspace_projects(
+                    state.config.workspace_root,
+                    demo=state.config.demo,
+                )
+                self._send_json(
+                    200,
+                    {
+                        "workspaceRoot": state.config.workspace_root,
+                        "projects": projects,
+                        "source": "demo" if state.config.demo else "live",
+                    },
+                )
+                return
+
+            if path == "/api/emulator/status":
+                self._send_json(200, get_emulator_status(demo=state.config.demo))
+                return
+
+            if path == "/api/emulator/frame":
+                adb_bin = _resolve_adb()
+                if state.config.demo or not adb_bin:
+                    self._send_json(503, {"error": "No live adb emulator available"})
+                    return
+                try:
+                    png = subprocess.check_output(
+                        [adb_bin, "exec-out", "screencap", "-p"],
+                        timeout=6,
+                    )
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/png")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", str(len(png)))
+                    self._send_cors()
+                    self.end_headers()
+                    self.wfile.write(png)
+                except Exception as exc:
+                    self._send_json(502, {"error": f"Failed to capture emulator frame: {exc}"})
                 return
 
             if path == "/api/previews":
@@ -494,6 +667,55 @@ def make_handler(state: BridgeState) -> type[http.server.BaseHTTPRequestHandler]
                     self._send_json(201, {**result, "status": "dispatched", "source": "live"})
                 except Exception as exc:
                     self._send_json(502, {"error": str(exc)})
+                return
+
+            if path == "/api/projects/open":
+                try:
+                    body = self._read_json_body()
+                except (ValueError, json.JSONDecodeError) as exc:
+                    self._send_json(400, {"error": str(exc)})
+                    return
+                target_path = str(body.get("path") or state.config.workspace_root)
+                app = str(body.get("app") or "antigravity")
+                if state.config.demo:
+                    self._send_json(
+                        200,
+                        {"launched": True, "app": app, "path": target_path, "source": "demo"},
+                    )
+                    return
+                try:
+                    res = open_desktop_target(target_path, app=app)
+                    self._send_json(200, {**res, "source": "live"})
+                except FileNotFoundError as exc:
+                    self._send_json(404, {"error": str(exc)})
+                except Exception as exc:
+                    self._send_json(500, {"error": str(exc)})
+                return
+
+            if path == "/api/emulator/launch":
+                try:
+                    body = self._read_json_body()
+                except (ValueError, json.JSONDecodeError) as exc:
+                    self._send_json(400, {"error": str(exc)})
+                    return
+                avd = str(body.get("avd") or "").strip()
+                if state.config.demo:
+                    self._send_json(
+                        200,
+                        {"launched": True, "avd": avd or "GoogleAI_API33", "source": "demo"},
+                    )
+                    return
+                emu_bin = _resolve_emulator()
+                if not emu_bin or not avd:
+                    self._send_json(400, {"error": "Emulator binary or avd name missing"})
+                    return
+                subprocess.Popen(
+                    [emu_bin, "-avd", avd, "-no-boot-anim"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                self._send_json(200, {"launched": True, "avd": avd, "source": "live"})
                 return
 
             if path == "/api/conversations":

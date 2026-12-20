@@ -460,3 +460,45 @@ class LivePreview {
     );
   }
 }
+
+@immutable
+class DesktopProject {
+  const DesktopProject({
+    required this.name,
+    required this.path,
+    required this.stack,
+  });
+
+  final String name;
+  final String path;
+  final String stack;
+
+  factory DesktopProject.fromJson(Map<String, dynamic> json) => DesktopProject(
+    name: (json['name'] ?? 'Project').toString(),
+    path: (json['path'] ?? '').toString(),
+    stack: (json['stack'] ?? 'Folder').toString(),
+  );
+}
+
+@immutable
+class EmulatorStatus {
+  const EmulatorStatus({
+    required this.availableAvds,
+    required this.runningDevices,
+    required this.booted,
+  });
+
+  final List<String> availableAvds;
+  final List<String> runningDevices;
+  final bool booted;
+
+  factory EmulatorStatus.fromJson(Map<String, dynamic> json) => EmulatorStatus(
+    availableAvds: ((json['availableAvds'] as List?) ?? const [])
+        .map((e) => e.toString())
+        .toList(),
+    runningDevices: ((json['runningDevices'] as List?) ?? const [])
+        .map((e) => e.toString())
+        .toList(),
+    booted: json['booted'] == true,
+  );
+}

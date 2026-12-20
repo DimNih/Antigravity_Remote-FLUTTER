@@ -365,4 +365,28 @@ class SimulatorData {
       latencyMs: 2,
     ),
   ];
+
+  static List<DesktopProject> initialProjects() => const [
+    DesktopProject(
+      name: 'Antigravity_Remote',
+      path: '/home/dimas/Documents/PROJEK SAYA/Antigravity_Remote',
+      stack: 'Flutter',
+    ),
+    DesktopProject(
+      name: 'FuryCube_G11-Linux',
+      path: '/home/dimas/Documents/PROJEK SAYA/FuryCube_G11-Linux',
+      stack: 'Python / Android',
+    ),
+    DesktopProject(
+      name: 'Portfolio-Web',
+      path: '/home/dimas/Documents/PROJEK SAYA/Portfolio-Web',
+      stack: 'Vite / React',
+    ),
+  ];
+
+  static EmulatorStatus initialEmulatorStatus() => const EmulatorStatus(
+    availableAvds: ['GoogleAI_API33', 'Medium_Phone_API_37.0'],
+    runningDevices: ['emulator-5554'],
+    booted: true,
+  );
 }

@@ -170,6 +170,86 @@ class BridgeApiClient {
         .toList();
   }
 
+  Future<List<DesktopProject>> listProjects(HostNode host) async {
+    final resp = await _client
+        .get(_uri(host, '/api/projects'), headers: _headers(host))
+        .timeout(const Duration(seconds: 5));
+    if (resp.statusCode != 200) {
+      throw BridgeApiException(
+        _extractError(resp.body),
+        statusCode: resp.statusCode,
+      );
+    }
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    final list = (data['projects'] as List?) ?? const [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(DesktopProject.fromJson)
+        .toList();
+  }
+
+  Future<String> openProjectInIde(
+    HostNode host, {
+    required String path,
+    String app = 'antigravity',
+  }) async {
+    final resp = await _client
+        .post(
+          _uri(host, '/api/projects/open'),
+          headers: _headers(host),
+          body: jsonEncode({'path': path, 'app': app}),
+        )
+        .timeout(const Duration(seconds: 6));
+    if (resp.statusCode != 200) {
+      throw BridgeApiException(
+        _extractError(resp.body),
+        statusCode: resp.statusCode,
+      );
+    }
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    return data['launched'] == true
+        ? 'Opened in ${data['app'] ?? app}'
+        : (data['message'] ?? 'IDE CLI not found').toString();
+  }
+
+  Future<EmulatorStatus> getEmulatorStatus(HostNode host) async {
+    final resp = await _client
+        .get(_uri(host, '/api/emulator/status'), headers: _headers(host))
+        .timeout(const Duration(seconds: 5));
+    if (resp.statusCode != 200) {
+      throw BridgeApiException(
+        _extractError(resp.body),
+        statusCode: resp.statusCode,
+      );
+    }
+    return EmulatorStatus.fromJson(
+      jsonDecode(resp.body) as Map<String, dynamic>,
+    );
+  }
+
+  Future<void> launchEmulator(HostNode host, String avd) async {
+    final resp = await _client
+        .post(
+          _uri(host, '/api/emulator/launch'),
+          headers: _headers(host),
+          body: jsonEncode({'avd': avd}),
+        )
+        .timeout(const Duration(seconds: 6));
+    if (resp.statusCode != 200) {
+      throw BridgeApiException(
+        _extractError(resp.body),
+        statusCode: resp.statusCode,
+      );
+    }
+  }
+
+  String emulatorFrameUrl(HostNode host, {int? nonce}) {
+    final base = host.url.trim().replaceAll(RegExp(r'/+$'), '');
+    final token = Uri.encodeQueryComponent(host.token.trim());
+    final ts = nonce ?? DateTime.now().millisecondsSinceEpoch;
+    return '$base/api/emulator/frame?token=$token&ts=$ts';
+  }
+
   Future<void> deleteConversation(HostNode host, String conversationId) async {
     final resp = await _client
         .delete(

@@ -30,6 +30,11 @@ python3 bridge/antigravity_bridge.py --demo
 | `DELETE` | `/api/conversations/<id>` | Bearer | Permanently delete a conversation |
 | `GET` | `/api/previews` | Bearer | Auto-scan running local dev servers (`3000`–`8888`) |
 | `GET` | `/api/events` | Bearer | Server-Sent Events (SSE) realtime telemetry stream |
+| `GET` | `/api/projects` | Bearer | List desktop project folders in `--workspace-root` |
+| `POST` | `/api/projects/open` | Bearer | Open a project folder in Antigravity, VS Code, Cursor, or Files |
+| `GET` | `/api/emulator/status` | Bearer | List available AVDs and running `adb` emulator devices |
+| `POST` | `/api/emulator/launch` | Bearer | Launch an Android emulator AVD on the host desktop |
+| `GET` | `/api/emulator/frame` | Bearer | Stream live PNG frame via `adb exec-out screencap -p` |
 
 ## Tests
 

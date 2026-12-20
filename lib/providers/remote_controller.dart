@@ -13,6 +13,8 @@ class RemoteController extends ChangeNotifier {
     _activeHostId = _hosts.first.id;
     _sessions = List<RemoteSession>.from(SimulatorData.initialSessions());
     _previews = List<LivePreview>.from(SimulatorData.initialPreviews());
+    _projects = List<DesktopProject>.from(SimulatorData.initialProjects());
+    _emulatorStatus = SimulatorData.initialEmulatorStatus();
     _selectedSessionId = _sessions.first.id;
     _startRealtimeTicker();
   }
@@ -25,6 +27,8 @@ class RemoteController extends ChangeNotifier {
   late String _activeHostId;
   late List<RemoteSession> _sessions;
   late List<LivePreview> _previews;
+  late List<DesktopProject> _projects;
+  late EmulatorStatus _emulatorStatus;
   String? _selectedSessionId;
 
   ThemeMode _themeMode = ThemeMode.dark;
@@ -40,6 +44,8 @@ class RemoteController extends ChangeNotifier {
       _hosts.firstWhere((h) => h.id == _activeHostId, orElse: () => _hosts.first);
   List<RemoteSession> get sessions => List.unmodifiable(_sessions);
   List<LivePreview> get previews => List.unmodifiable(_previews);
+  List<DesktopProject> get projects => List.unmodifiable(_projects);
+  EmulatorStatus get emulatorStatus => _emulatorStatus;
   int get liveTick => _liveTick;
   bool get useEmulatorUrls => _useEmulatorUrls;
 
@@ -175,6 +181,33 @@ class RemoteController extends ChangeNotifier {
 
   String resolvePreviewUrl(LivePreview preview) =>
       _useEmulatorUrls ? preview.emulatorUrl : preview.url;
+
+  String emulatorFrameUrl({int? nonce}) =>
+      _api.emulatorFrameUrl(activeHost, nonce: nonce);
+
+  Future<String> openProjectOnHost(
+    DesktopProject project, {
+    String app = 'antigravity',
+  }) async {
+    if (activeHost.isSimulator) {
+      return 'Simulated: opened ${project.name} in $app';
+    }
+    return _api.openProjectInIde(activeHost, path: project.path, app: app);
+  }
+
+  Future<String> launchHostEmulator(String avd) async {
+    if (activeHost.isSimulator) {
+      _emulatorStatus = EmulatorStatus(
+        availableAvds: _emulatorStatus.availableAvds,
+        runningDevices: ['emulator-5554'],
+        booted: true,
+      );
+      notifyListeners();
+      return 'Simulated: launched $avd on desktop';
+    }
+    await _api.launchEmulator(activeHost, avd);
+    return 'Launching $avd on ${activeHost.name}';
+  }
 
   void clearError() {
     _lastError = null;

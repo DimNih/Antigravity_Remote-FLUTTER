@@ -91,6 +91,31 @@ class BridgeHttpTests(unittest.TestCase):
         self.assertEqual(data["status"], "queued")
         self.assertIn("Run unit tests", data["reply"])
 
+    def test_projects_and_emulator_endpoints(self) -> None:
+        status, proj = self._request("GET", "/api/projects")
+        self.assertEqual(status, 200)
+        self.assertGreaterEqual(len(proj["projects"]), 1)
+
+        status, opened = self._request(
+            "POST",
+            "/api/projects/open",
+            {"path": proj["projects"][0]["path"], "app": "antigravity"},
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(opened["launched"])
+
+        status, emu = self._request("GET", "/api/emulator/status")
+        self.assertEqual(status, 200)
+        self.assertTrue(emu["booted"])
+
+        status, launched = self._request(
+            "POST",
+            "/api/emulator/launch",
+            {"avd": "GoogleAI_API33"},
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(launched["launched"])
+
     def test_patch_and_delete_conversation(self) -> None:
         status, patched = self._request("PATCH", "/api/conversations/demo-ci-fix", {"pinned": True})
         self.assertEqual(status, 200)
