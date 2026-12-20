@@ -129,6 +129,22 @@ class SimulatorData {
                 '+ -- Safe rollback: DROP INDEX CONCURRENTLY idx_sessions_host_v2;',
           ),
         ],
+        messages: [
+          ChatMessage(
+            id: 'm1',
+            role: 'user',
+            text: 'Add a safe concurrent index migration for sessions(host_id).',
+            timestamp: now.subtract(const Duration(minutes: 6)),
+          ),
+          ChatMessage(
+            id: 'm2',
+            role: 'assistant',
+            text:
+                'I drafted migrations/005_sessions_idx.sql using CREATE INDEX CONCURRENTLY with a rollback comment. Please review and approve before execution.',
+            timestamp: now.subtract(const Duration(minutes: 2)),
+            toolLabel: 'edit_file · migrations/005_sessions_idx.sql',
+          ),
+        ],
       ),
       RemoteSession(
         id: 'sim-flutter-ui',

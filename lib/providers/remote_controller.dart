@@ -320,6 +320,14 @@ class RemoteController extends ChangeNotifier {
             state: RoadmapStepState.pending,
           ),
         ],
+        messages: [
+          ChatMessage(
+            id: 'msg-${DateTime.now().millisecondsSinceEpoch}',
+            role: 'user',
+            text: prompt.trim(),
+            timestamp: DateTime.now(),
+          ),
+        ],
       );
       _sessions = [created, ..._sessions];
       _selectedSessionId = created.id;
@@ -383,6 +391,15 @@ class RemoteController extends ChangeNotifier {
       latestCommand: 'approved remotely: resuming execution',
       updatedAt: DateTime.now(),
       roadmap: nextRoadmap,
+      messages: [
+        ...current.messages,
+        ChatMessage(
+          id: 'sys-${DateTime.now().millisecondsSinceEpoch}',
+          role: 'system',
+          text: 'Checkpoint approved remotely. Agent resumed execution.',
+          timestamp: DateTime.now(),
+        ),
+      ],
     );
     notifyListeners();
   }
@@ -395,6 +412,15 @@ class RemoteController extends ChangeNotifier {
       state: SessionRunState.idle,
       latestCommand: 'paused: checkpoint rejected by user',
       updatedAt: DateTime.now(),
+      messages: [
+        ...current.messages,
+        ChatMessage(
+          id: 'sys-${DateTime.now().millisecondsSinceEpoch}',
+          role: 'system',
+          text: 'Checkpoint paused / rejected by user.',
+          timestamp: DateTime.now(),
+        ),
+      ],
     );
     notifyListeners();
   }
@@ -405,12 +431,54 @@ class RemoteController extends ChangeNotifier {
     final idx = _sessions.indexWhere((s) => s.id == id);
     if (idx == -1) return;
     final current = _sessions[idx];
+    final now = DateTime.now();
+    final userMsg = ChatMessage(
+      id: 'u-${now.millisecondsSinceEpoch}',
+      role: 'user',
+      text: trimmed,
+      timestamp: now,
+    );
     _sessions[idx] = current.copyWith(
       state: SessionRunState.running,
       summary: trimmed,
       latestCommand: 'prompt queued: $trimmed',
-      updatedAt: DateTime.now(),
+      updatedAt: now,
+      messages: [...current.messages, userMsg],
     );
     notifyListeners();
+
+    if (activeHost.isSimulator) {
+      // Simulate Antigravity executing a real follow-up turn cleanly.
+      Future<void>.delayed(const Duration(milliseconds: 650), () {
+        final targetIdx = _sessions.indexWhere((s) => s.id == id);
+        if (targetIdx == -1) return;
+        final latest = _sessions[targetIdx];
+        final doneAt = DateTime.now();
+        final newTrace = ToolTraceItem(
+          id: 'tr-${doneAt.millisecondsSinceEpoch}',
+          command: 'antigravity.run "$trimmed"',
+          summary: 'Processed prompt and verified workspace state',
+          output: 'Executed follow-up instruction cleanly (simulated turn).',
+          duration: const Duration(milliseconds: 650),
+          succeeded: true,
+        );
+        final reply = ChatMessage(
+          id: 'a-${doneAt.millisecondsSinceEpoch}',
+          role: 'assistant',
+          text:
+              'Done processing: "$trimmed"\nWorkspace checks completed with no errors. Ready for your next instruction.',
+          timestamp: doneAt,
+          toolLabel: 'agent_turn · completed',
+        );
+        _sessions[targetIdx] = latest.copyWith(
+          state: SessionRunState.completed,
+          latestCommand: 'completed: $trimmed',
+          updatedAt: doneAt,
+          traces: [...latest.traces, newTrace],
+          messages: [...latest.messages, reply],
+        );
+        notifyListeners();
+      });
+    }
   }
 }

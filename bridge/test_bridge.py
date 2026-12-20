@@ -81,6 +81,16 @@ class BridgeHttpTests(unittest.TestCase):
         self.assertGreaterEqual(len(data["previews"]), 1)
         self.assertIn("emulatorUrl", data["previews"][0])
 
+    def test_followup_prompt_endpoint(self) -> None:
+        status, data = self._request(
+            "POST",
+            "/api/conversations/demo-auth-refactor/prompt",
+            {"prompt": "Run unit tests and summarize failures"},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(data["status"], "queued")
+        self.assertIn("Run unit tests", data["reply"])
+
     def test_patch_and_delete_conversation(self) -> None:
         status, patched = self._request("PATCH", "/api/conversations/demo-ci-fix", {"pinned": True})
         self.assertEqual(status, 200)

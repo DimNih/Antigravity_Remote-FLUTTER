@@ -8,7 +8,7 @@ import '../widgets/responsive_frame.dart';
 import '../widgets/status_widgets.dart';
 import '../widgets/thumb_action_dock.dart';
 
-class SessionDetailScreen extends StatelessWidget {
+class SessionDetailScreen extends StatefulWidget {
   const SessionDetailScreen({
     super.key,
     required this.controller,
@@ -20,18 +20,41 @@ class SessionDetailScreen extends StatelessWidget {
   final String sessionId;
   final bool embedded;
 
+  @override
+  State<SessionDetailScreen> createState() => _SessionDetailScreenState();
+}
+
+class _SessionDetailScreenState extends State<SessionDetailScreen> {
+  final _promptCtrl = TextEditingController();
+  final _promptFocus = FocusNode();
+
+  @override
+  void dispose() {
+    _promptCtrl.dispose();
+    _promptFocus.dispose();
+    super.dispose();
+  }
+
   RemoteSession? _findSession() {
-    for (final s in controller.sessions) {
-      if (s.id == sessionId) return s;
+    for (final s in widget.controller.sessions) {
+      if (s.id == widget.sessionId) return s;
     }
     return null;
+  }
+
+  void _sendInlinePrompt(RemoteSession session) {
+    final text = _promptCtrl.text.trim();
+    if (text.isEmpty) return;
+    widget.controller.sendFollowUp(session.id, text);
+    _promptCtrl.clear();
   }
 
   Future<void> _confirmAndApprove(
     BuildContext context,
     RemoteSession session,
   ) async {
-    if (session.risk == RiskTier.critical && controller.confirmCriticalActions) {
+    if (session.risk == RiskTier.critical &&
+        widget.controller.confirmCriticalActions) {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -57,48 +80,17 @@ class SessionDetailScreen extends StatelessWidget {
       );
       if (ok != true) return;
     }
-    controller.approveSession(session.id);
+    widget.controller.approveSession(session.id);
   }
 
-  Future<void> _showPromptDialog(
-    BuildContext context,
-    RemoteSession session,
-  ) async {
-    final textController = TextEditingController();
-    final submitted = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Send Follow-up Prompt'),
-        content: TextField(
-          controller: textController,
-          autofocus: true,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            hintText: 'Redirect the agent or add constraints…',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(textController.text),
-            child: const Text('Send'),
-          ),
-        ],
-      ),
-    );
-    textController.dispose();
-    if (submitted != null && submitted.trim().isNotEmpty) {
-      controller.sendFollowUp(session.id, submitted);
-    }
+  void _focusPrompt() {
+    _promptFocus.requestFocus();
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: controller,
+      listenable: widget.controller,
       builder: (context, _) {
         final session = _findSession();
         final p = context.palette;
@@ -197,20 +189,66 @@ class SessionDetailScreen extends StatelessWidget {
                       const SizedBox(height: 8),
                     ],
                   ],
+                  if (session.messages.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    _BlockTitle(title: 'Conversation'),
+                    const SizedBox(height: 8),
+                    for (final msg in session.messages) ...[
+                      _ChatBubble(message: msg),
+                      const SizedBox(height: 8),
+                    ],
+                  ],
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              decoration: BoxDecoration(
+                color: p.surface,
+                border: Border(top: BorderSide(color: p.border)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _promptCtrl,
+                      focusNode: _promptFocus,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _sendInlinePrompt(session),
+                      decoration: const InputDecoration(
+                        hintText: 'Ask Antigravity to edit, test, or fix…',
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    onPressed: () => _sendInlinePrompt(session),
+                    tooltip: 'Send prompt',
+                    style: IconButton.styleFrom(
+                      backgroundColor: p.accent,
+                      foregroundColor: Colors.white,
+                    ),
+                    icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                  ),
                 ],
               ),
             ),
             ThumbActionDock(
               session: session,
               onApprove: () => _confirmAndApprove(context, session),
-              onReject: () => controller.rejectSession(session.id),
-              onPrompt: () => _showPromptDialog(context, session),
+              onReject: () => widget.controller.rejectSession(session.id),
+              onPrompt: _focusPrompt,
             ),
           ],
           ),
         );
 
-        if (embedded) return content;
+        if (widget.embedded) return content;
 
         return Scaffold(
           appBar: AppBar(
@@ -223,7 +261,7 @@ class SessionDetailScreen extends StatelessWidget {
             ),
             actions: [
               IconButton(
-                onPressed: () => controller.togglePin(session.id),
+                onPressed: () => widget.controller.togglePin(session.id),
                 icon: Icon(
                   session.pinned ? Icons.push_pin : Icons.push_pin_outlined,
                   size: 18,
@@ -235,6 +273,97 @@ class SessionDetailScreen extends StatelessWidget {
           body: content,
         );
       },
+    );
+  }
+}
+
+class _ChatBubble extends StatelessWidget {
+  const _ChatBubble({required this.message});
+
+  final ChatMessage message;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    if (message.role == 'system') {
+      return Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: p.surfaceElevated,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: p.border),
+          ),
+          child: Text(
+            message.text,
+            style: TextStyle(color: p.textMuted, fontSize: 11),
+          ),
+        ),
+      );
+    }
+
+    final isUser = message.role == 'user';
+    return Align(
+      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 520),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: isUser ? p.accent.withValues(alpha: 0.14) : p.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: isUser ? p.accent.withValues(alpha: 0.45) : p.border,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!isUser) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: Image.asset('assets/logo.png', width: 14, height: 14),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  isUser ? 'You' : 'Antigravity',
+                  style: TextStyle(
+                    color: isUser ? p.accent : p.textSecondary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (message.toolLabel != null) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      message.toolLabel!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.monoStyle.copyWith(
+                        color: p.textMuted,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 5),
+            SelectableText(
+              message.text,
+              style: TextStyle(
+                color: p.textPrimary,
+                fontSize: 13,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

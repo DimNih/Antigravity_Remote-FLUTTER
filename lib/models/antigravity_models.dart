@@ -191,6 +191,23 @@ class DiffCard {
 }
 
 @immutable
+class ChatMessage {
+  const ChatMessage({
+    required this.id,
+    required this.role, // 'user' | 'assistant' | 'system'
+    required this.text,
+    required this.timestamp,
+    this.toolLabel,
+  });
+
+  final String id;
+  final String role;
+  final String text;
+  final DateTime timestamp;
+  final String? toolLabel;
+}
+
+@immutable
 class RemoteSession {
   const RemoteSession({
     required this.id,
@@ -213,6 +230,7 @@ class RemoteSession {
     this.roadmap = const [],
     this.traces = const [],
     this.diffs = const [],
+    this.messages = const [],
   });
 
   final String id;
@@ -235,6 +253,7 @@ class RemoteSession {
   final List<RoadmapStep> roadmap;
   final List<ToolTraceItem> traces;
   final List<DiffCard> diffs;
+  final List<ChatMessage> messages;
 
   double get contextRatio =>
       tokenBudget <= 0 ? 0 : (tokensUsed / tokenBudget).clamp(0.0, 1.0);
@@ -252,6 +271,7 @@ class RemoteSession {
     List<RoadmapStep>? roadmap,
     List<ToolTraceItem>? traces,
     List<DiffCard>? diffs,
+    List<ChatMessage>? messages,
   }) {
     return RemoteSession(
       id: id,
@@ -274,6 +294,7 @@ class RemoteSession {
       roadmap: roadmap ?? this.roadmap,
       traces: traces ?? this.traces,
       diffs: diffs ?? this.diffs,
+      messages: messages ?? this.messages,
     );
   }
 

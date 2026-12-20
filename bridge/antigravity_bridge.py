@@ -456,6 +456,46 @@ def make_handler(state: BridgeState) -> type[http.server.BaseHTTPRequestHandler]
                 self._send_json(401, {"error": "Unauthorized. Provide Bearer token."})
                 return
 
+            if path.startswith("/api/conversations/") and path.endswith("/prompt"):
+                conv_id = urllib.parse.unquote(
+                    path.removeprefix("/api/conversations/").removesuffix("/prompt")
+                )
+                try:
+                    body = self._read_json_body()
+                except (ValueError, json.JSONDecodeError) as exc:
+                    self._send_json(400, {"error": str(exc)})
+                    return
+                prompt_text = str(body.get("prompt", "")).strip()
+                if not prompt_text:
+                    self._send_json(400, {"error": "prompt is required"})
+                    return
+                if state.config.demo or not state.ls_client.configured:
+                    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                    self._send_json(
+                        200,
+                        {
+                            "conversationId": conv_id,
+                            "status": "queued",
+                            "reply": f"Executed follow-up prompt: {prompt_text}",
+                            "timestamp": now,
+                            "source": "demo",
+                        },
+                    )
+                    return
+                try:
+                    result = state.ls_client.call(
+                        "CreateConversation",
+                        {
+                            "title": f"Follow-up ({conv_id[:8]})",
+                            "tags": ["remote-followup"],
+                            "prompt": [{"text": prompt_text}],
+                        },
+                    )
+                    self._send_json(201, {**result, "status": "dispatched", "source": "live"})
+                except Exception as exc:
+                    self._send_json(502, {"error": str(exc)})
+                return
+
             if path == "/api/conversations":
                 try:
                     body = self._read_json_body()
