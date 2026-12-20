@@ -288,14 +288,12 @@ class _InboxScreenState extends State<InboxScreen> {
                       imageAsset: 'assets/hero_live.png',
                       surfaceColor: const Color(0xFF1A1A1F),
                       accentColor: p.accent,
-                      badge: c.runningCount > 0 ? 'LIVE EXECUTION' : 'READY',
-                      title: active.isNotEmpty
-                          ? active.first.title
-                          : 'Launch a new agent task',
+                      badge: c.runningCount > 0 ? 'LIVE' : 'READY',
+                      title: active.isNotEmpty ? active.first.title : 'New Task',
                       subtitle: active.isNotEmpty
-                          ? 'Elapsed ${Formatters.elapsed(active.first.elapsed)} · ${active.first.project}'
-                          : 'Dispatch prompts to Desktop or IDE hosts',
-                      ctaLabel: active.isNotEmpty ? 'Inspect Live' : 'New Task',
+                          ? Formatters.elapsed(active.first.elapsed)
+                          : c.activeHost.name,
+                      ctaLabel: active.isNotEmpty ? 'Open' : 'New',
                       onTap: () {
                         if (active.isNotEmpty) {
                           widget.onOpenSession(active.first);
@@ -311,11 +309,10 @@ class _InboxScreenState extends State<InboxScreen> {
                       imageAsset: 'assets/preview_api.png',
                       surfaceColor: const Color(0xFF16181F),
                       accentColor: p.running,
-                      badge: 'REMOTE PREVIEW',
-                      title: 'Open Web & API on Phone',
-                      subtitle:
-                          '${c.previews.length} live servers ready to launch instantly',
-                      ctaLabel: 'Open Previews',
+                      badge: 'PREVIEW',
+                      title: 'Web & API',
+                      subtitle: '${c.previews.length} live',
+                      ctaLabel: 'Open',
                       onTap: widget.onOpenPreviews,
                     ),
                   ),
@@ -335,14 +332,12 @@ class _InboxScreenState extends State<InboxScreen> {
                       imageAsset: 'assets/hero_live.png',
                       surfaceColor: const Color(0xFF1A1A1F),
                       accentColor: p.accent,
-                      badge: c.runningCount > 0 ? 'LIVE EXECUTION' : 'READY',
-                      title: active.isNotEmpty
-                          ? active.first.title
-                          : 'Launch a new agent task',
+                      badge: c.runningCount > 0 ? 'LIVE' : 'READY',
+                      title: active.isNotEmpty ? active.first.title : 'New Task',
                       subtitle: active.isNotEmpty
-                          ? 'Elapsed ${Formatters.elapsed(active.first.elapsed)} · ${active.first.project}'
-                          : 'Dispatch prompts to Desktop or IDE hosts',
-                      ctaLabel: active.isNotEmpty ? 'Inspect Live' : 'New Task',
+                          ? Formatters.elapsed(active.first.elapsed)
+                          : c.activeHost.name,
+                      ctaLabel: active.isNotEmpty ? 'Open' : 'New',
                       onTap: () {
                         if (active.isNotEmpty) {
                           widget.onOpenSession(active.first);
@@ -358,11 +353,10 @@ class _InboxScreenState extends State<InboxScreen> {
                       imageAsset: 'assets/preview_api.png',
                       surfaceColor: const Color(0xFF16181F),
                       accentColor: p.running,
-                      badge: 'REMOTE PREVIEW',
-                      title: 'Open Web & API on Phone',
-                      subtitle:
-                          '${c.previews.length} live servers ready to launch instantly',
-                      ctaLabel: 'Open Previews',
+                      badge: 'PREVIEW',
+                      title: 'Web & API',
+                      subtitle: '${c.previews.length} live',
+                      ctaLabel: 'Open',
                       onTap: widget.onOpenPreviews,
                     ),
                   ),

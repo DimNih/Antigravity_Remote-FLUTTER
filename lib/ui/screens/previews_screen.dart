@@ -121,92 +121,51 @@ class PreviewsScreen extends StatelessWidget {
         child: ListView(
           padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 96),
           children: [
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: p.surfaceElevated,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: p.borderStrong),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Live Device Previews',
-                        style: TextStyle(
-                          color: p.textPrimary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Open running Web, API, or Android dev servers directly from your phone or browser.',
-                        style: TextStyle(
-                          color: p.textMuted,
-                          fontSize: 12,
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
+          Row(
+            children: [
+              Text(
+                'Live Previews',
+                style: TextStyle(
+                  color: p.textPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Spacer(),
+              FilledButton(
+                onPressed: () => _showAddPreviewDialog(context),
+                style: FilledButton.styleFrom(
+                  backgroundColor: p.accent,
+                  foregroundColor: Colors.white,
+                  visualDensity: VisualDensity.compact,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                const SizedBox(width: 10),
-                FilledButton(
-                  onPressed: () => _showAddPreviewDialog(context),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: p.accent,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                  ),
-                  child: const Text(
-                    '+ Add URL',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
-                  ),
-                ),
-              ],
-            ),
+                child: const Text('+ Add', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             decoration: BoxDecoration(
               color: p.surface,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(color: p.border),
             ),
             child: Row(
               children: [
-                Icon(Icons.phone_android_rounded, size: 18, color: p.accent),
+                Icon(Icons.phone_android_rounded, size: 17, color: p.accent),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Use Android Emulator URL (10.0.2.2)',
-                        style: TextStyle(
-                          color: p.textPrimary,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        controller.useEmulatorUrls
-                            ? 'Opening host services via 10.0.2.2'
-                            : 'Opening host services via LAN / HTTPS URL',
-                        style: TextStyle(color: p.textMuted, fontSize: 11),
-                      ),
-                    ],
+                  child: Text(
+                    '10.0.2.2',
+                    style: TextStyle(
+                      color: p.textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 Switch(
@@ -460,7 +419,7 @@ class _PreviewListCard extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: onCopy,
                   icon: const Icon(Icons.copy_rounded, size: 15),
-                  label: const Text('Copy URL'),
+                  label: const Text('Copy'),
                   style: OutlinedButton.styleFrom(
                     shape: const StadiumBorder(),
                     side: BorderSide(color: p.borderStrong),
@@ -472,7 +431,7 @@ class _PreviewListCard extends StatelessWidget {
                 child: FilledButton.icon(
                   onPressed: onOpen,
                   icon: const Icon(Icons.open_in_new_rounded, size: 15),
-                  label: const Text('Open Live'),
+                  label: const Text('Open'),
                   style: FilledButton.styleFrom(
                     backgroundColor: p.accent,
                     foregroundColor: Colors.white,

@@ -66,12 +66,8 @@ class SettingsScreen extends StatelessWidget {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  'Confirm critical checkpoints',
+                  'Confirm critical',
                   style: TextStyle(color: p.textPrimary, fontSize: 13.5),
-                ),
-                subtitle: Text(
-                  'Require confirmation dialog before approving critical actions.',
-                  style: TextStyle(color: p.textMuted, fontSize: 12),
                 ),
                 value: controller.confirmCriticalActions,
                 onChanged: controller.setConfirmCriticalActions,
@@ -106,32 +102,27 @@ class SettingsScreen extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         _SettingsSection(
-          title: 'About',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          title: 'Host',
+          child: Row(
             children: [
-              Text(
-                'Antigravity Remote v0.1.0',
-                style: AppTheme.monoStyle.copyWith(
-                  color: p.textPrimary,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
+              Expanded(
+                child: Text(
+                  'v0.3.0',
+                  style: AppTheme.monoStyle.copyWith(
+                    color: p.textMuted,
+                    fontSize: 12,
+                  ),
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                'Open-source cross-platform companion for Google Antigravity Desktop and IDE extensions. Built for Linux, Windows, Web, and Android.',
-                style: TextStyle(color: p.textMuted, fontSize: 12, height: 1.4),
-              ),
-              const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: controller.unpairToLogin,
-                icon: Icon(Icons.logout_rounded, size: 16, color: p.danger),
+                icon: Icon(Icons.logout_rounded, size: 15, color: p.danger),
                 label: Text(
-                  'Disconnect & Re-pair Host',
-                  style: TextStyle(color: p.danger, fontSize: 12.5),
+                  'Disconnect',
+                  style: TextStyle(color: p.danger, fontSize: 12),
                 ),
                 style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
                   side: BorderSide(color: p.danger.withValues(alpha: 0.45)),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),

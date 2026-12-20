@@ -13,11 +13,11 @@ void main() {
     await tester.pumpWidget(AntigravityRemoteApp(controller: controller));
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('Pair your Desktop or IDE first'), findsOneWidget);
-    expect(find.text('Pair & Connect'), findsOneWidget);
-    expect(find.text('Continue with Simulator Demo Mode'), findsOneWidget);
+    expect(find.text('Antigravity'), findsOneWidget);
+    expect(find.text('Connect'), findsOneWidget);
+    expect(find.text('Demo'), findsOneWidget);
 
-    final demoBtn = find.text('Continue with Simulator Demo Mode');
+    final demoBtn = find.text('Demo');
     await tester.ensureVisible(demoBtn);
     await tester.tap(demoBtn);
     await tester.pump();
@@ -60,9 +60,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
-    expect(find.text('Live Device Previews'), findsOneWidget);
+    expect(find.text('Live Previews'), findsOneWidget);
     expect(find.text('Portfolio Web'), findsOneWidget);
-    expect(find.text('Open Live'), findsWidgets);
+    expect(find.text('Open'), findsWidgets);
 
     expect(controller.useEmulatorUrls, isFalse);
     await tester.tap(find.byType(Switch));
