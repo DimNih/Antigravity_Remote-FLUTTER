@@ -15,7 +15,7 @@
       <img src="https://github.com/DimNih/Antigravity_Remote/actions/workflows/ci.yml/badge.svg" alt="CI" />
     </a>
     <a href="https://github.com/DimNih/Antigravity_Remote/releases">
-      <img src="https://img.shields.io/badge/release-v0.1.0-5e6ad2" alt="Release v0.1.0" />
+      <img src="https://img.shields.io/badge/release-v0.3.0-5e6ad2" alt="Release v0.3.0" />
     </a>
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/license-MIT-4cb782" alt="MIT License" />
@@ -41,6 +41,8 @@
 | **Risk-Tiered Safety Guards** | Explicit `AUTO`, `REVIEW`, and `CRITICAL` badges with confirmation dialogs before approving critical checkpoints. |
 | **Adaptive Multi-Platform UI** | Bottom `NavigationBar` on phones, `NavigationRail` on tablet/desktop, and split-pane master-detail view on wide screens (`>= 1040px`). |
 | **Desktop & IDE Companion Bridge** | Zero-dependency Python bridge (`bridge/antigravity_bridge.py`) proxying local `ConversationService` Connect HTTP+JSON endpoints with Bearer auth and optional UDP LAN discovery. |
+| **Interactive AI Prompt Chat** | Inline prompt composer (`Ask Antigravity to edit, test, or fix…`) inside every session with live conversation bubbles, tool labels, checkpoint logs, and `POST /api/conversations/<id>/prompt`. |
+| **Custom Brand & Responsive UI** | Custom emerald-to-indigo app logo across Android, Web, Windows `.ico`, and in-app headers; `ResponsiveFrame` (`maxWidth: 1120`) with adaptive 2-column grids on tablet/desktop/web. |
 | **Built-in Simulator** | Explore the complete monitoring and approval workflow immediately without pairing a live laptop. |
 | **Live Device Previews** | Auto-scans running local dev servers (`3000`, `5173`, `8000`, `8080`, etc.) via `GET /api/previews` and launches Web, API, or Android URLs directly from your phone (`10.0.2.2` toggle for Android Emulator). |
 | **Realtime Telemetry** | Live pulsing heartbeat indicators, ticking elapsed timers on running tasks, smooth `AnimatedSwitcher` transitions, and SSE `/api/events` streaming from the companion bridge. |
@@ -49,17 +51,17 @@
 
 ## Android 13 Screenshots
 
-| Home Dashboard (v0.2) | Live Device Previews (v0.2) |
+| Home Dashboard (v0.3) | Session Detail &amp; Inline Chat (v0.3) |
 | :---: | :---: |
-| <img src="docs/screenshots/android_home_v2.png" width="260" alt="Home Dashboard" /> | <img src="docs/screenshots/android_previews_v2.png" width="260" alt="Live Previews" /> |
+| <img src="docs/screenshots/android_home_v2.png" width="260" alt="Home Dashboard" /> | <img src="docs/screenshots/android_chat_v3.png" width="260" alt="Inline AI Chat" /> |
+
+| Live Device Previews | Devices &amp; Pairing |
+| :---: | :---: |
+| <img src="docs/screenshots/android_previews_v2.png" width="260" alt="Live Previews" /> | <img src="docs/screenshots/android_devices.png" width="260" alt="Devices Screen" /> |
 
 | Sessions (Dark) | Session Detail (Light) |
 | :---: | :---: |
 | <img src="docs/screenshots/android_sessions.png" width="260" alt="Sessions Screen" /> | <img src="docs/screenshots/android_detail.png" width="260" alt="Session Detail Screen" /> |
-
-| Devices &amp; Pairing |
-| :---: |
-| <img src="docs/screenshots/android_devices.png" width="260" alt="Devices Screen" /> |
 
 ---
 
@@ -115,23 +117,27 @@ Antigravity_Remote/
 ├── .github/
 │   ├── ISSUE_TEMPLATE/        # Bug report & feature request templates
 │   └── workflows/ci.yml       # Flutter analyze/test/web build + Python bridge tests
+├── assets/
+│   └── logo.png               # Bundled app icon for header & chat bubbles
 ├── bridge/
-│   ├── antigravity_bridge.py  # Zero-dependency ConversationService bridge
-│   ├── test_bridge.py         # Bridge HTTP & auth unit tests
+│   ├── antigravity_bridge.py  # Zero-dependency ConversationService, preview & SSE bridge
+│   ├── test_bridge.py         # Bridge HTTP, auth, previews & prompt unit tests
 │   └── README.md
 ├── docs/
 │   ├── banner.jpg             # Repository hero banner
+│   ├── logo.png               # 512px logo mark
 │   ├── architecture.md
 │   ├── protocol.md
-│   └── troubleshooting.md
+│   ├── troubleshooting.md
+│   └── screenshots/           # Verified Android 13 emulator captures
 ├── lib/
 │   ├── core/                  # Theme tokens (Dark/Light) & tabular formatters
-│   ├── models/                # HostNode, RemoteSession, RoadmapStep, ToolTrace, DiffCard
-│   ├── providers/             # RemoteController (ChangeNotifier)
+│   ├── models/                # HostNode, RemoteSession, ChatMessage, LivePreview
+│   ├── providers/             # RemoteController (ChangeNotifier + realtime ticker)
 │   ├── services/              # BridgeApiClient & built-in SimulatorData
 │   ├── ui/
-│   │   ├── screens/           # Inbox, Sessions, SessionDetail, Devices, Settings, AppShell
-│   │   └── widgets/           # Status widgets, SessionRow, ThumbActionDock, NewTaskSheet
+│   │   ├── screens/           # Home, Sessions, SessionDetail, Previews, Devices, Settings
+│   │   └── widgets/           # PulseDot, ResponsiveFrame, Status widgets, ActionDock, Sheet
 │   └── main.dart
 ├── android/ linux/ web/ windows/
 ├── test/widget_test.dart      # Core widget & flow tests
