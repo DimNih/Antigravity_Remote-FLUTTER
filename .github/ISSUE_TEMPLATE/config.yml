@@ -1,0 +1,6 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting Guide
+    url: https://github.com/DimNih/Antigravity_Remote/blob/main/docs/troubleshooting.md
+    about: Check common pairing, bridge, and platform build fixes first.
+

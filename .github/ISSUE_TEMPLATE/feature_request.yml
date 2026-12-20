@@ -1,0 +1,19 @@
+name: Feature Request
+description: Propose a workflow improvement or platform capability
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Workflow Gap
+      description: What remote monitoring or control workflow is missing?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the UX or bridge behavior you envision.
+    validations:
+      required: true
+

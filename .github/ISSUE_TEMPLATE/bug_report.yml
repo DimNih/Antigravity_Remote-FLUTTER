@@ -1,0 +1,39 @@
+name: Bug Report
+description: Report a bug in the Flutter client or companion bridge
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Client Platform
+      options:
+        - Android
+        - Linux
+        - Windows
+        - Web
+        - Python Bridge
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Antigravity Target Surface
+      options:
+        - Antigravity Desktop App
+        - IDE Extension Bridge
+        - Built-in Simulator
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Steps to reproduce and expected vs actual behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs (redact tokens!)
+      render: shell
+
