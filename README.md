@@ -42,6 +42,18 @@
 
 ---
 
+## Android 13 Screenshots
+
+| Inbox (Dark) | Sessions (Dark) |
+| :---: | :---: |
+| <img src="docs/screenshots/android_inbox.png" width="260" alt="Inbox Screen" /> | <img src="docs/screenshots/android_sessions.png" width="260" alt="Sessions Screen" /> |
+
+| Session Detail (Light) | Devices &amp; Pairing (Dark) |
+| :---: | :---: |
+| <img src="docs/screenshots/android_detail.png" width="260" alt="Session Detail Screen" /> | <img src="docs/screenshots/android_devices.png" width="260" alt="Devices Screen" /> |
+
+---
+
 ## Quick Start
 
 ### 1. Clone & install Flutter dependencies
