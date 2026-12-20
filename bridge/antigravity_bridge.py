@@ -1235,6 +1235,139 @@ def save_account_config(state: BridgeState, payload: dict[str, Any]) -> dict[str
     return get_account_and_usage(state)
 
 
+def list_local_transcript_conversations(
+    app_data_dir: str,
+    mode: str,
+    *,
+    limit: int = 40,
+) -> list[dict[str, Any]]:
+    """List real local Antigravity sessions from transcript.jsonl when LS env is absent."""
+    brain_dir = pathlib.Path(app_data_dir) / "brain"
+    if not brain_dir.is_dir():
+        return []
+    now = time.time()
+    candidates: list[tuple[float, pathlib.Path, pathlib.Path]] = []
+    for entry in brain_dir.iterdir():
+        if not entry.is_dir():
+            continue
+        t_path = entry / ".system_generated" / "logs" / "transcript.jsonl"
+        if not t_path.is_file():
+            continue
+        try:
+            candidates.append((t_path.stat().st_mtime, entry, t_path))
+        except OSError:
+            continue
+    candidates.sort(key=lambda x: x[0], reverse=True)
+
+    items: list[dict[str, Any]] = []
+    for mtime, conv_dir, t_path in candidates[:limit]:
+        cid = conv_dir.name
+        title = ""
+        summary = ""
+        create_ts = ""
+        update_ts = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(mtime))
+        try:
+            lines = t_path.read_text(encoding="utf-8", errors="replace").splitlines()
+            for line in lines:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if not create_ts and obj.get("created_at"):
+                    create_ts = str(obj["created_at"])
+                if obj.get("type") == "USER_INPUT" and not title:
+                    cleaned = _clean_user_text(str(obj.get("content") or ""))
+                    if cleaned:
+                        first_line = cleaned.splitlines()[0].strip()
+                        title = first_line[:90]
+                        summary = cleaned[:220]
+                        break
+        except OSError:
+            continue
+        if not title:
+            title = f"Session {cid[:8]}"
+        is_recent = (now - mtime) < 25.0
+        items.append(
+            {
+                "id": cid,
+                "metadata": {
+                    "createTime": create_ts or update_ts,
+                    "projectId": "local",
+                    "environmentId": mode,
+                    "tags": ["local-sync"],
+                },
+                "annotations": {
+                    "title": title,
+                    "tags": [],
+                    "pinned": False,
+                    "starred": False,
+                    "archived": False,
+                },
+                "state": {
+                    "summary": summary or title,
+                    "runState": "RUN_STATE_RUNNING" if is_recent else "RUN_STATE_IDLE",
+                    "updateTime": update_ts,
+                },
+            }
+        )
+    return items
+
+
+def build_local_conversation_detail(state: BridgeState, conv_id: str) -> dict[str, Any]:
+    """Build live conversation detail purely from local transcript.jsonl."""
+    thread, merged = state.load_thread_transcript(conv_id)
+    sig = _transcript_signature(state.config.app_data_dir, thread["historyIds"])
+    latest_mtime = max((s[1] for s in sig), default=0) / 1e9
+    is_recent = latest_mtime > 0 and (time.time() - latest_mtime) < 25.0
+    run_state = "RUN_STATE_RUNNING" if is_recent else "RUN_STATE_IDLE"
+    title = thread["title"]
+    summary = ""
+    for m in merged["messages"]:
+        if m.get("role") == "user":
+            txt = str(m.get("text") or "").strip()
+            if txt:
+                if not title:
+                    title = txt.splitlines()[0][:90]
+                summary = txt[:220]
+                break
+    update_ts = str(merged.get("lastTimestamp") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    conv = {
+        "id": thread["activeId"],
+        "metadata": {
+            "createTime": update_ts,
+            "projectId": thread["projectId"] or "local",
+            "environmentId": state.config.mode,
+            "tags": ["local-sync"],
+        },
+        "annotations": {
+            "title": title or f"Session {conv_id[:8]}",
+            "pinned": False,
+            "starred": False,
+            "archived": False,
+        },
+        "state": {
+            "summary": summary or title or "Synced from local transcript.",
+            "runState": run_state,
+            "updateTime": update_ts,
+        },
+    }
+    return {
+        "conversation": conv,
+        "threadId": thread["rootId"],
+        "activeConversationId": thread["activeId"],
+        "historyIds": thread["historyIds"],
+        "messages": merged["messages"],
+        "traces": merged["traces"],
+        "steps": merged["steps"],
+        "tokensUsed": merged["tokensUsed"],
+        "progress": build_progress_snapshot(merged, run_state),
+        "source": "local-transcript",
+    }
+
+
 def get_account_and_usage(state: BridgeState) -> dict[str, Any]:
     """Return Google account label, active model & 5h/weekly usage by model family.
 
@@ -1267,7 +1400,7 @@ def get_account_and_usage(state: BridgeState) -> dict[str, Any]:
     o_week_limit = int(saved.get("otherWeeklyLimit") or _env_int("ANTIGRAVITY_OTHER_WEEKLY_LIMIT", 20_000_000))
     o_5h_limit = int(saved.get("other5hLimit") or _env_int("ANTIGRAVITY_OTHER_5H_LIMIT", 5_000_000))
 
-    if state.config.demo or not state.ls_client.configured:
+    if state.config.demo:
         with state._demo_lock:
             active_runs = sum(
                 1
@@ -1635,11 +1768,20 @@ def make_handler(state: BridgeState) -> type[http.server.BaseHTTPRequestHandler]
                 try:
                     for tick in range(180):
                         if watch_conv:
-                            if state.config.demo or not state.ls_client.configured:
+                            if state.config.demo:
                                 detail = state.get_demo_detail(watch_conv)
                                 key = f"{detail['progress']['runState']}:{len(detail['messages'])}:{len(detail['traces'])}"
                                 if key != last_state_key:
                                     last_state_key = key
+                                    msg = f"event: session_update\ndata: {json.dumps(detail)}\n\n".encode("utf-8")
+                                    self.wfile.write(msg)
+                                    self.wfile.flush()
+                            elif not state.ls_client.configured:
+                                thread = state.threads.get_thread(watch_conv)
+                                sig = _transcript_signature(state.config.app_data_dir, thread["historyIds"])
+                                if sig != last_sig:
+                                    last_sig = sig
+                                    detail = build_local_conversation_detail(state, watch_conv)
                                     msg = f"event: session_update\ndata: {json.dumps(detail)}\n\n".encode("utf-8")
                                     self.wfile.write(msg)
                                     self.wfile.flush()
@@ -1693,9 +1835,24 @@ def make_handler(state: BridgeState) -> type[http.server.BaseHTTPRequestHandler]
 
             if path == "/api/conversations":
                 qs = urllib.parse.parse_qs(parsed.query)
-                if state.config.demo or not state.ls_client.configured:
+                if state.config.demo:
                     items = list(state._demo_conversations.values())
                     self._send_json(200, {"conversations": items, "source": "demo"})
+                    return
+                if not state.ls_client.configured:
+                    limit = min(int(qs.get("pageSize", ["30"])[0]), 100)
+                    items = list_local_transcript_conversations(
+                        state.config.app_data_dir,
+                        state.config.mode,
+                        limit=limit,
+                    )
+                    self._send_json(
+                        200,
+                        {
+                            "conversations": state.threads.collapse_conversations(items),
+                            "source": "local-transcript",
+                        },
+                    )
                     return
                 try:
                     req_body: dict[str, Any] = {
@@ -1715,8 +1872,11 @@ def make_handler(state: BridgeState) -> type[http.server.BaseHTTPRequestHandler]
 
             if path.startswith("/api/conversations/"):
                 conv_id = urllib.parse.unquote(path.removeprefix("/api/conversations/"))
-                if state.config.demo or not state.ls_client.configured:
+                if state.config.demo:
                     self._send_json(200, state.get_demo_detail(conv_id))
+                    return
+                if not state.ls_client.configured:
+                    self._send_json(200, build_local_conversation_detail(state, conv_id))
                     return
                 try:
                     thread, merged = state.load_thread_transcript(conv_id)
@@ -1763,8 +1923,16 @@ def make_handler(state: BridgeState) -> type[http.server.BaseHTTPRequestHandler]
                 if not prompt_text:
                     self._send_json(400, {"error": "prompt is required"})
                     return
-                if state.config.demo or not state.ls_client.configured:
+                if state.config.demo:
                     self._send_json(200, state.append_demo_prompt(conv_id, prompt_text))
+                    return
+                if not state.ls_client.configured:
+                    self._send_json(
+                        503,
+                        {
+                            "error": "Read-only local transcript sync active. Run bridge inside an Antigravity environment to dispatch live prompts."
+                        },
+                    )
                     return
                 try:
                     thread, merged = state.load_thread_transcript(conv_id)
@@ -1917,7 +2085,7 @@ def make_handler(state: BridgeState) -> type[http.server.BaseHTTPRequestHandler]
                 if prompt_text:
                     payload["prompt"] = [{"text": prompt_text}]
 
-                if state.config.demo or not state.ls_client.configured:
+                if state.config.demo:
                     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
                     conv_id = f"demo-{secrets.token_hex(3)}"
                     self._send_json(
@@ -1934,6 +2102,14 @@ def make_handler(state: BridgeState) -> type[http.server.BaseHTTPRequestHandler]
                                 },
                             },
                             "source": "demo",
+                        },
+                    )
+                    return
+                if not state.ls_client.configured:
+                    self._send_json(
+                        503,
+                        {
+                            "error": "Read-only local transcript sync active. Run bridge inside an Antigravity environment to create live tasks."
                         },
                     )
                     return
@@ -1962,8 +2138,16 @@ def make_handler(state: BridgeState) -> type[http.server.BaseHTTPRequestHandler]
                     self._send_json(400, {"error": str(exc)})
                     return
 
-                if state.config.demo or not state.ls_client.configured:
+                if state.config.demo:
                     self._send_json(200, {"conversationId": conv_id, "annotations": body, "source": "demo"})
+                    return
+                if not state.ls_client.configured:
+                    self._send_json(
+                        503,
+                        {
+                            "error": "Read-only local transcript sync active. Run bridge inside an Antigravity environment to edit conversations."
+                        },
+                    )
                     return
 
                 try:
@@ -1987,8 +2171,16 @@ def make_handler(state: BridgeState) -> type[http.server.BaseHTTPRequestHandler]
 
             if path.startswith("/api/conversations/"):
                 conv_id = urllib.parse.unquote(path.removeprefix("/api/conversations/"))
-                if state.config.demo or not state.ls_client.configured:
+                if state.config.demo:
                     self._send_json(200, {"deleted": conv_id, "source": "demo"})
+                    return
+                if not state.ls_client.configured:
+                    self._send_json(
+                        503,
+                        {
+                            "error": "Read-only local transcript sync active. Run bridge inside an Antigravity environment to delete conversations."
+                        },
+                    )
                     return
                 try:
                     result = state.ls_client.call("DeleteConversation", {"conversationId": conv_id})
@@ -2091,11 +2283,13 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  Phone URL : {lan_url}  (use this on Android / LAN)")
     print(f"  Emulator  : http://10.0.2.2:{config.port}  (Android Emulator)")
     print(f"  USB (adb) : adb reverse tcp:{config.port} tcp:{config.port}  ->  http://127.0.0.1:{config.port}")
-    if state.ls_client.configured:
-        print("  LS Conn   : connected (live)")
+    if state.config.demo:
+        print("  LS Conn   : demo mode (--demo)")
+    elif state.ls_client.configured:
+        print("  LS Conn   : connected (live read/write)")
     else:
-        print("  LS Conn   : not detected (demo fallback)")
-        print("              Tip: run inside an Antigravity terminal for live sync.")
+        print("  LS Conn   : local transcript sync (real sessions, read-only)")
+        print("              Tip: run inside an Antigravity shell to also send prompts.")
     print(f"  Token     : {config.token}")
     print(f"  Pairing   : {pair_payload}")
     print("Press Ctrl+C to stop.\n", flush=True)
