@@ -132,7 +132,80 @@ class BridgeApiClient {
     return RemoteSession.fromBridgeJson(conv, fallbackSurface: host.surface);
   }
 
-  Future<String> sendFollowUpPrompt(
+  Future<SessionDetailPayload> getConversationDetail(
+    HostNode host,
+    String conversationId,
+  ) async {
+    final resp = await _client
+        .get(
+          _uri(host, '/api/conversations/$conversationId'),
+          headers: _headers(host),
+        )
+        .timeout(const Duration(seconds: 8));
+    if (resp.statusCode != 200) {
+      throw BridgeApiException(
+        _extractError(resp.body),
+        statusCode: resp.statusCode,
+      );
+    }
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    return SessionDetailPayload.fromJson(data);
+  }
+
+  Stream<SessionDetailPayload> watchConversationEvents(
+    HostNode host,
+    String conversationId,
+  ) async* {
+    final client = http.Client();
+    try {
+      final req = http.Request(
+        'GET',
+        _uri(host, '/api/events', {'conversationId': conversationId}),
+      );
+      req.headers.addAll({
+        'Accept': 'text/event-stream',
+        if (host.token.trim().isNotEmpty)
+          'Authorization': 'Bearer ${host.token.trim()}',
+      });
+      final streamed = await client.send(req).timeout(const Duration(seconds: 10));
+      if (streamed.statusCode != 200) {
+        throw BridgeApiException(
+          'SSE stream failed',
+          statusCode: streamed.statusCode,
+        );
+      }
+
+      String currentEvent = 'message';
+      final dataLines = <String>[];
+      await for (final line in streamed.stream
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())) {
+        if (line.isEmpty) {
+          if (dataLines.isNotEmpty) {
+            final raw = dataLines.join('\n');
+            dataLines.clear();
+            if (currentEvent == 'session_update') {
+              try {
+                final parsed = jsonDecode(raw) as Map<String, dynamic>;
+                yield SessionDetailPayload.fromJson(parsed);
+              } catch (_) {}
+            }
+          }
+          currentEvent = 'message';
+          continue;
+        }
+        if (line.startsWith('event:')) {
+          currentEvent = line.substring(6).trim();
+        } else if (line.startsWith('data:')) {
+          dataLines.add(line.substring(5).trimLeft());
+        }
+      }
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<FollowUpResult> sendFollowUpPrompt(
     HostNode host,
     String conversationId,
     String prompt,
@@ -153,7 +226,16 @@ class BridgeApiClient {
     final data = jsonDecode(resp.body) as Map<String, dynamic>;
     final status = (data['status'] ?? 'dispatched').toString();
     final reply = (data['reply'] ?? '').toString().trim();
-    return reply.isNotEmpty ? reply : 'Prompt $status on ${host.name}.';
+    final threadId = (data['threadId'] ?? conversationId).toString();
+    final activeId =
+        (data['activeConversationId'] ?? conversationId).toString();
+    return FollowUpResult(
+      reply: reply.isNotEmpty ? reply : 'Prompt $status on ${host.name}.',
+      status: status,
+      threadId: threadId,
+      activeConversationId: activeId,
+      archivedPrevious: data['archivedPrevious'] == true,
+    );
   }
 
   Future<void> updateAnnotations(
@@ -192,6 +274,43 @@ class BridgeApiClient {
         .whereType<Map<String, dynamic>>()
         .map(LivePreview.fromBridgeJson)
         .toList();
+  }
+
+  Future<AccountUsage> updateAccountConfig(
+    HostNode host,
+    Map<String, dynamic> payload,
+  ) async {
+    final resp = await _client
+        .post(
+          _uri(host, '/api/account'),
+          headers: _headers(host),
+          body: jsonEncode(payload),
+        )
+        .timeout(const Duration(seconds: 6));
+    if (resp.statusCode != 200) {
+      throw BridgeApiException(
+        _extractError(resp.body),
+        statusCode: resp.statusCode,
+      );
+    }
+    return AccountUsage.fromJson(
+      jsonDecode(resp.body) as Map<String, dynamic>,
+    );
+  }
+
+  Future<AccountUsage> getAccountUsage(HostNode host) async {
+    final resp = await _client
+        .get(_uri(host, '/api/account'), headers: _headers(host))
+        .timeout(const Duration(seconds: 5));
+    if (resp.statusCode != 200) {
+      throw BridgeApiException(
+        _extractError(resp.body),
+        statusCode: resp.statusCode,
+      );
+    }
+    return AccountUsage.fromJson(
+      jsonDecode(resp.body) as Map<String, dynamic>,
+    );
   }
 
   Future<List<DesktopProject>> listProjects(HostNode host) async {

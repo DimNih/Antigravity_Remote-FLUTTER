@@ -4,38 +4,53 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/antigravity_models.dart';
 import '../services/bridge_api_client.dart';
-import '../services/simulator_data.dart';
 
 class RemoteController extends ChangeNotifier {
-  RemoteController({BridgeApiClient? apiClient, bool startInDemo = false})
-    : _api = apiClient ?? BridgeApiClient() {
-    _hosts = List<HostNode>.from(SimulatorData.initialHosts());
-    _activeHostId = _hosts.first.id;
-    if (startInDemo) {
-      _isPaired = true;
-      _sessions = List<RemoteSession>.from(SimulatorData.initialSessions());
-      _previews = List<LivePreview>.from(SimulatorData.initialPreviews());
-      _projects = List<DesktopProject>.from(SimulatorData.initialProjects());
-      _emulatorStatus = SimulatorData.initialEmulatorStatus();
-      _selectedSessionId = _sessions.first.id;
-    } else {
-      _isPaired = false;
-      _sessions = [];
-      _previews = [];
-      _projects = [];
-      _emulatorStatus = const EmulatorStatus(
-        availableAvds: [],
-        runningDevices: [],
-        booted: false,
-      );
-      _selectedSessionId = null;
-    }
+  RemoteController({
+    BridgeApiClient? apiClient,
+    bool isPaired = false,
+    List<HostNode>? initialHosts,
+    List<RemoteSession>? initialSessions,
+    List<LivePreview>? initialPreviews,
+    List<DesktopProject>? initialProjects,
+    EmulatorStatus? initialEmulatorStatus,
+    AccountUsage? initialAccountUsage,
+  }) : _api = apiClient ?? BridgeApiClient() {
+    _hosts = initialHosts != null ? List<HostNode>.from(initialHosts) : [];
+    _activeHostId = _hosts.isNotEmpty ? _hosts.first.id : '';
+    _isPaired = isPaired;
+    _sessions = initialSessions != null
+        ? List<RemoteSession>.from(initialSessions)
+        : [];
+    _previews = initialPreviews != null
+        ? List<LivePreview>.from(initialPreviews)
+        : [];
+    _projects = initialProjects != null
+        ? List<DesktopProject>.from(initialProjects)
+        : [];
+    _emulatorStatus = initialEmulatorStatus ??
+        const EmulatorStatus(
+          availableAvds: [],
+          runningDevices: [],
+          booted: false,
+        );
+    _accountUsage = initialAccountUsage;
+    _selectedSessionId = _sessions.isNotEmpty ? _sessions.first.id : null;
     _startRealtimeTicker();
   }
 
   final BridgeApiClient _api;
   Timer? _realtimeTimer;
+  Timer? _detailPollTimer;
+  StreamSubscription<SessionDetailPayload>? _sseSub;
+  String? _watchingSessionId;
+  bool _isLoadingDetail = false;
+  bool _liveStreamConnected = false;
   int _liveTick = 0;
+
+  bool get isLoadingDetail => _isLoadingDetail;
+  bool get liveStreamConnected => _liveStreamConnected;
+  String? get watchingSessionId => _watchingSessionId;
 
   late List<HostNode> _hosts;
   late String _activeHostId;
@@ -43,6 +58,7 @@ class RemoteController extends ChangeNotifier {
   late List<LivePreview> _previews;
   late List<DesktopProject> _projects;
   late EmulatorStatus _emulatorStatus;
+  AccountUsage? _accountUsage;
   String? _selectedSessionId;
   late bool _isPaired;
 
@@ -54,29 +70,31 @@ class RemoteController extends ChangeNotifier {
   String? _lastError;
   DateTime _lastSyncedAt = DateTime.now();
 
+  static const HostNode _disconnectedHost = HostNode(
+    id: '',
+    name: 'Not connected',
+    url: '',
+    token: '',
+    surface: HostSurface.desktopApp,
+    platform: 'remote',
+    online: false,
+  );
+
   List<HostNode> get hosts => List.unmodifiable(_hosts);
-  HostNode get activeHost =>
-      _hosts.firstWhere((h) => h.id == _activeHostId, orElse: () => _hosts.first);
+  HostNode get activeHost => _hosts.isEmpty
+      ? _disconnectedHost
+      : _hosts.firstWhere(
+          (h) => h.id == _activeHostId,
+          orElse: () => _hosts.first,
+        );
   List<RemoteSession> get sessions => List.unmodifiable(_sessions);
   List<LivePreview> get previews => List.unmodifiable(_previews);
   List<DesktopProject> get projects => List.unmodifiable(_projects);
   EmulatorStatus get emulatorStatus => _emulatorStatus;
+  AccountUsage? get accountUsage => _accountUsage;
   int get liveTick => _liveTick;
   bool get useEmulatorUrls => _useEmulatorUrls;
   bool get isPaired => _isPaired;
-
-  void enterDemoMode() {
-    _activeHostId = 'sim-local';
-    _isPaired = true;
-    _sessions = List<RemoteSession>.from(SimulatorData.initialSessions());
-    _previews = List<LivePreview>.from(SimulatorData.initialPreviews());
-    _projects = List<DesktopProject>.from(SimulatorData.initialProjects());
-    _emulatorStatus = SimulatorData.initialEmulatorStatus();
-    _selectedSessionId = _sessions.isNotEmpty ? _sessions.first.id : null;
-    _lastError = null;
-    _lastSyncedAt = DateTime.now();
-    notifyListeners();
-  }
 
   void unpairToLogin() {
     _isPaired = false;
@@ -132,27 +150,8 @@ class RemoteController extends ChangeNotifier {
       for (var i = 0; i < _sessions.length; i++) {
         final s = _sessions[i];
         if (s.state.isActive) {
-          _sessions[i] = RemoteSession(
-            id: s.id,
-            title: s.title,
-            project: s.project,
-            branch: s.branch,
-            summary: s.summary,
-            latestCommand: s.latestCommand,
-            state: s.state,
-            risk: s.risk,
-            surface: s.surface,
-            updatedAt: s.updatedAt,
+          _sessions[i] = s.copyWith(
             elapsed: s.elapsed + const Duration(seconds: 2),
-            tokensUsed: s.tokensUsed,
-            tokenBudget: s.tokenBudget,
-            pinned: s.pinned,
-            starred: s.starred,
-            archived: s.archived,
-            tags: s.tags,
-            roadmap: s.roadmap,
-            traces: s.traces,
-            diffs: s.diffs,
           );
           changed = true;
         }
@@ -166,7 +165,129 @@ class RemoteController extends ChangeNotifier {
   @override
   void dispose() {
     _realtimeTimer?.cancel();
+    _detailPollTimer?.cancel();
+    _sseSub?.cancel();
     super.dispose();
+  }
+
+  void startWatchingSession(String id) {
+    if (_watchingSessionId == id && (_sseSub != null || _detailPollTimer != null)) {
+      return;
+    }
+    stopWatchingSession();
+    _watchingSessionId = id;
+    if (activeHost.isSimulator) {
+      _liveStreamConnected = true;
+      notifyListeners();
+      return;
+    }
+
+    unawaited(refreshSessionDetail(id));
+    _connectSessionSse(id);
+    _detailPollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (_watchingSessionId != id || activeHost.isSimulator) return;
+      if (!_liveStreamConnected) {
+        unawaited(refreshSessionDetail(id));
+        _connectSessionSse(id);
+      }
+    });
+  }
+
+  void stopWatchingSession() {
+    _watchingSessionId = null;
+    _liveStreamConnected = false;
+    _detailPollTimer?.cancel();
+    _detailPollTimer = null;
+    _sseSub?.cancel();
+    _sseSub = null;
+  }
+
+  void _connectSessionSse(String id) {
+    final host = activeHost;
+    if (host.isSimulator) return;
+    _sseSub?.cancel();
+    _sseSub = _api
+        .watchConversationEvents(host, id)
+        .listen(
+          (payload) {
+            if (_watchingSessionId != id) return;
+            _liveStreamConnected = true;
+            _applyDetailPayload(id, payload);
+          },
+          onError: (_) {
+            _liveStreamConnected = false;
+            notifyListeners();
+          },
+          onDone: () {
+            _liveStreamConnected = false;
+            notifyListeners();
+          },
+          cancelOnError: true,
+        );
+  }
+
+  Future<void> refreshSessionDetail(String id) async {
+    final host = activeHost;
+    if (host.isSimulator) return;
+    _isLoadingDetail = true;
+    notifyListeners();
+    try {
+      final detail = await _api.getConversationDetail(host, id);
+      _applyDetailPayload(id, detail);
+      _lastError = null;
+    } catch (e) {
+      _lastError = e.toString();
+    } finally {
+      _isLoadingDetail = false;
+      notifyListeners();
+    }
+  }
+
+  void _applyDetailPayload(String sessionId, SessionDetailPayload detail) {
+    final idx = _sessions.indexWhere(
+      (s) =>
+          s.id == sessionId ||
+          s.threadId == detail.threadId ||
+          s.activeConversationId == detail.activeConversationId,
+    );
+    if (idx == -1) return;
+    final current = _sessions[idx];
+    final List<ChatMessage> nextMessages;
+    if (detail.messages.isEmpty) {
+      nextMessages = current.messages;
+    } else {
+      final serverTexts = detail.messages
+          .where((m) => m.role == 'user')
+          .map((m) => m.text.trim())
+          .toSet();
+      final pendingLocalUsers = current.messages.where(
+        (m) =>
+            m.role == 'user' &&
+            m.id.startsWith('u-') &&
+            !serverTexts.contains(m.text.trim()),
+      );
+      nextMessages = [...detail.messages, ...pendingLocalUsers];
+    }
+    final nextTraces =
+        detail.traces.isNotEmpty ? detail.traces : current.traces;
+    final nextState = detail.state;
+    _sessions[idx] = current.copyWith(
+      title: detail.title ?? current.title,
+      summary: detail.summary.trim().isNotEmpty
+          ? detail.summary.trim()
+          : current.summary,
+      latestCommand: detail.progress?.phase ?? current.latestCommand,
+      state: nextState,
+      tokensUsed: detail.tokensUsed > 0 ? detail.tokensUsed : current.tokensUsed,
+      messages: nextMessages,
+      traces: nextTraces,
+      threadId: detail.threadId,
+      activeConversationId: detail.activeConversationId,
+      progress: detail.progress ?? current.progress,
+      updatedAt: DateTime.now(),
+    );
+    _lastSyncedAt = DateTime.now();
+    notifyListeners();
   }
   RemoteSession? get selectedSession {
     if (_selectedSessionId == null) return null;
@@ -356,6 +477,82 @@ class RemoteController extends ChangeNotifier {
     }
   }
 
+  Future<void> updateAccountConfig(Map<String, dynamic> payload) async {
+    final host = activeHost;
+    if (host.isSimulator || host.url.isEmpty) return;
+    try {
+      _accountUsage = await _api.updateAccountConfig(host, payload);
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> refreshAccountUsage() async {
+    final host = activeHost;
+    if (host.isSimulator) {
+      _accountUsage = AccountUsage(
+        accountName: 'demo@simulator',
+        hostName: 'Built-in Simulator',
+        mode: 'simulator',
+        plan: 'Demo Simulator',
+        activeModel: 'Gemini Helium (Medium)',
+        tokensUsedToday: 4300000,
+        tokenLimit: 10000000,
+        remainingTokens: 5700000,
+        remainingPercent: 57.0,
+        activeRuns: runningCount,
+        lsConfigured: true,
+        quotaSource: 'demo',
+        updatedAt: DateTime.now(),
+        groups: const [
+          ModelGroupUsage(
+            id: 'gemini',
+            label: 'Gemini Models',
+            weekly: QuotaWindow(
+              usedTokens: 4400000,
+              limitTokens: 40000000,
+              remainingTokens: 35600000,
+              remainingPercent: 89.0,
+              resetIn: 'Resets in 6d 11h',
+            ),
+            fiveHour: QuotaWindow(
+              usedTokens: 4300000,
+              limitTokens: 10000000,
+              remainingTokens: 5700000,
+              remainingPercent: 57.0,
+              resetIn: 'Resets in 1h 8m',
+            ),
+          ),
+          ModelGroupUsage(
+            id: 'claude_gpt',
+            label: 'Claude and GPT models',
+            weekly: QuotaWindow(
+              usedTokens: 10000000,
+              limitTokens: 20000000,
+              remainingTokens: 10000000,
+              remainingPercent: 50.0,
+              resetIn: 'Resets in 4d 22h',
+            ),
+            fiveHour: QuotaWindow(
+              usedTokens: 0,
+              limitTokens: 5000000,
+              remainingTokens: 5000000,
+              remainingPercent: 100.0,
+            ),
+          ),
+        ],
+      );
+      notifyListeners();
+      return;
+    }
+    try {
+      _accountUsage = await _api.getAccountUsage(host);
+      notifyListeners();
+    } catch (_) {}
+  }
+
   Future<void> refreshSessions() async {
     final host = activeHost;
     _isSyncing = true;
@@ -368,7 +565,20 @@ class RemoteController extends ChangeNotifier {
         _lastSyncedAt = DateTime.now();
       } else {
         final items = await _api.listConversations(host);
-        _sessions = items;
+        final existingById = {for (final s in _sessions) s.id: s};
+        _sessions = items.map((item) {
+          final prev = existingById[item.id];
+          if (prev == null) return item;
+          return item.copyWith(
+            messages: prev.messages,
+            traces: prev.traces.isNotEmpty ? prev.traces : item.traces,
+            tokensUsed: prev.tokensUsed > 0 ? prev.tokensUsed : item.tokensUsed,
+            threadId: item.threadId ?? prev.threadId,
+            activeConversationId:
+                item.activeConversationId ?? prev.activeConversationId,
+            progress: prev.progress,
+          );
+        }).toList();
         try {
           _previews = await _api.listPreviews(host);
         } catch (_) {
@@ -379,6 +589,9 @@ class RemoteController extends ChangeNotifier {
         } catch (_) {}
         try {
           _emulatorStatus = await _api.getEmulatorStatus(host);
+        } catch (_) {}
+        try {
+          _accountUsage = await _api.getAccountUsage(host);
         } catch (_) {}
         if (_sessions.isNotEmpty &&
             !_sessions.any((s) => s.id == _selectedSessionId)) {
@@ -594,7 +807,20 @@ class RemoteController extends ChangeNotifier {
         notifyListeners();
       });
     } else {
-      _api.sendFollowUpPrompt(activeHost, id, trimmed).then((replyText) {
+      final targetConvId = current.activeConversationId ?? id;
+      _sessions[idx] = _sessions[idx].copyWith(
+        progress: SessionProgress(
+          phase: 'Sending prompt to Antigravity…',
+          completedSteps: current.progress?.completedSteps ?? current.messages.length,
+          totalSteps: (current.progress?.completedSteps ?? current.messages.length) + 1,
+          isThinking: true,
+          tokensUsed: current.tokensUsed,
+          model: current.progress?.model ?? '',
+        ),
+      );
+      notifyListeners();
+
+      _api.sendFollowUpPrompt(activeHost, targetConvId, trimmed).then((result) {
         final targetIdx = _sessions.indexWhere((s) => s.id == id);
         if (targetIdx == -1) return;
         final latest = _sessions[targetIdx];
@@ -603,20 +829,47 @@ class RemoteController extends ChangeNotifier {
           state: SessionRunState.running,
           latestCommand: 'dispatched: $trimmed',
           updatedAt: doneAt,
+          threadId: result.threadId,
+          activeConversationId: result.activeConversationId,
+          progress: SessionProgress(
+            phase: result.archivedPrevious
+                ? 'Continued same thread · Waiting for AI…'
+                : 'Live turn started · Waiting for AI…',
+            completedSteps: latest.progress?.completedSteps ?? latest.messages.length,
+            totalSteps: (latest.progress?.completedSteps ?? latest.messages.length) + 1,
+            isThinking: true,
+            tokensUsed: latest.tokensUsed,
+            model: latest.progress?.model ?? '',
+          ),
           messages: [
             ...latest.messages,
             ChatMessage(
-              id: 'a-${doneAt.millisecondsSinceEpoch}',
-              role: 'assistant',
-              text: replyText,
+              id: 'sys-${doneAt.millisecondsSinceEpoch}',
+              role: 'system',
+              text: result.reply,
               timestamp: doneAt,
-              toolLabel: 'live_bridge · dispatched',
             ),
           ],
         );
         notifyListeners();
+        unawaited(refreshSessionDetail(id));
+        if (_watchingSessionId == id) {
+          _connectSessionSse(id);
+        }
       }).catchError((Object err) {
         _lastError = err.toString();
+        final targetIdx = _sessions.indexWhere((s) => s.id == id);
+        if (targetIdx != -1) {
+          _sessions[targetIdx] = _sessions[targetIdx].copyWith(
+            state: SessionRunState.failed,
+            progress: SessionProgress(
+              phase: 'Prompt failed: $err',
+              completedSteps: _sessions[targetIdx].progress?.completedSteps ?? 0,
+              totalSteps: _sessions[targetIdx].progress?.totalSteps ?? 0,
+              isThinking: false,
+            ),
+          );
+        }
         notifyListeners();
       });
     }

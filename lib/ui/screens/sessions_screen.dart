@@ -35,9 +35,9 @@ class _SessionsScreenState extends State<SessionsScreen> {
     return widget.controller.sessions.where((s) {
       final matchesFilter = switch (_filter) {
         'Running' => s.state == SessionRunState.running,
-        'Review' => s.state.needsAttention,
-        'Pinned' => s.pinned,
-        'Done' => s.state == SessionRunState.completed,
+        'Selesai' => s.state == SessionRunState.completed ||
+            s.state == SessionRunState.idle,
+        'Pin' => s.pinned,
         _ => true,
       };
       if (!matchesFilter) return false;
@@ -82,7 +82,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             scrollDirection: Axis.horizontal,
             children: [
-              for (final chip in const ['All', 'Running', 'Review', 'Pinned', 'Done'])
+              for (final chip in const ['All', 'Running', 'Selesai', 'Pin'])
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: ChoiceChip(

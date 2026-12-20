@@ -23,11 +23,76 @@ class _NewTaskSheet extends StatefulWidget {
   State<_NewTaskSheet> createState() => _NewTaskSheetState();
 }
 
+class _ModelFamily {
+  const _ModelFamily({
+    required this.label,
+    required this.efforts,
+    required this.idBuilder,
+  });
+
+  final String label;
+  final List<String> efforts;
+  final String Function(String effort) idBuilder;
+}
+
+final List<_ModelFamily> _antigravityModels = [
+  _ModelFamily(
+    label: 'Gemini Helium',
+    efforts: const ['Low', 'Medium', 'High', 'XHigh'],
+    idBuilder: (e) => 'Gemini Helium ($e)',
+  ),
+  _ModelFamily(
+    label: 'Gemini Hydrogen',
+    efforts: const ['Low', 'Medium', 'High', 'XHigh'],
+    idBuilder: (e) => 'Gemini Hydrogen ($e)',
+  ),
+  _ModelFamily(
+    label: 'Gemini Neon',
+    efforts: const ['Low', 'Medium', 'High', 'XHigh'],
+    idBuilder: (e) => 'Gemini Neon ($e)',
+  ),
+  _ModelFamily(
+    label: 'Gemini Carbon',
+    efforts: const ['Low', 'Medium', 'High'],
+    idBuilder: (e) => 'Gemini Carbon ($e)',
+  ),
+  _ModelFamily(
+    label: 'Orchestrator',
+    efforts: const ['Neon', 'Carbon'],
+    idBuilder: (e) => 'Orchestrator ($e)',
+  ),
+  _ModelFamily(
+    label: 'Tier Alias',
+    efforts: const ['flash_lite', 'flash', 'pro'],
+    idBuilder: (e) => e,
+  ),
+];
+
 class _NewTaskSheetState extends State<_NewTaskSheet> {
   final _titleController = TextEditingController();
   final _promptController = TextEditingController();
-  String _model = 'flash';
+  int _familyIndex = 0;
+  String _effort = 'Medium';
   bool _submitting = false;
+
+  String get _selectedModelId =>
+      _antigravityModels[_familyIndex].idBuilder(_effort);
+
+  @override
+  void initState() {
+    super.initState();
+    final active = widget.controller.accountUsage?.activeModel ?? '';
+    for (var i = 0; i < _antigravityModels.length; i++) {
+      final fam = _antigravityModels[i];
+      for (final eff in fam.efforts) {
+        if (fam.idBuilder(eff).toLowerCase() == active.toLowerCase()) {
+          _familyIndex = i;
+          _effort = eff;
+          return;
+        }
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -43,7 +108,7 @@ class _NewTaskSheetState extends State<_NewTaskSheet> {
     final created = await widget.controller.createTask(
       title: _titleController.text.trim(),
       prompt: prompt,
-      model: _model,
+      model: _selectedModelId,
       tags: const ['remote'],
     );
     if (!mounted) return;
@@ -51,7 +116,9 @@ class _NewTaskSheetState extends State<_NewTaskSheet> {
     if (created != null) {
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Task started: ${created.title}')),
+        SnackBar(
+          content: Text('Task started ($_selectedModelId): ${created.title}'),
+        ),
       );
     }
   }
@@ -60,7 +127,9 @@ class _NewTaskSheetState extends State<_NewTaskSheet> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    return Padding(
+    final family = _antigravityModels[_familyIndex];
+
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + bottomInset),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -73,7 +142,7 @@ class _NewTaskSheetState extends State<_NewTaskSheet> {
                 style: TextStyle(
                   color: p.textPrimary,
                   fontSize: 16,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const Spacer(),
@@ -103,20 +172,95 @@ class _NewTaskSheetState extends State<_NewTaskSheet> {
               hintText: 'Describe the project task, bug fix, or verification run…',
             ),
           ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
+          const SizedBox(height: 14),
+          Text(
+            'MODEL',
+            style: TextStyle(
+              color: p.textMuted,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
             children: [
-              for (final tier in const ['flash_lite', 'flash', 'pro'])
-                ChoiceChip(
-                  label: Text(
-                    tier,
-                    style: AppTheme.monoStyle.copyWith(fontSize: 11),
+              Expanded(
+                flex: 3,
+                child: DropdownButtonFormField<int>(
+                  initialValue: _familyIndex,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                   ),
-                  selected: _model == tier,
-                  onSelected: (_) => setState(() => _model = tier),
+                  items: [
+                    for (var i = 0; i < _antigravityModels.length; i++)
+                      DropdownMenuItem(
+                        value: i,
+                        child: Text(
+                          _antigravityModels[i].label,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                  ],
+                  onChanged: (idx) {
+                    if (idx == null) return;
+                    setState(() {
+                      _familyIndex = idx;
+                      final nextEfforts = _antigravityModels[idx].efforts;
+                      if (!nextEfforts.contains(_effort)) {
+                        _effort = nextEfforts.contains('Medium')
+                            ? 'Medium'
+                            : nextEfforts.first;
+                      }
+                    });
+                  },
                 ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: DropdownButtonFormField<String>(
+                  key: ValueKey('effort-$_familyIndex'),
+                  initialValue: _effort,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                  ),
+                  items: [
+                    for (final eff in family.efforts)
+                      DropdownMenuItem(
+                        value: eff,
+                        child: Text(
+                          eff,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) setState(() => _effort = val);
+                  },
+                ),
+              ),
             ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _selectedModelId,
+            style: AppTheme.monoStyle.copyWith(
+              color: p.textMuted,
+              fontSize: 10.5,
+            ),
           ),
           const SizedBox(height: 14),
           SizedBox(
@@ -128,7 +272,7 @@ class _NewTaskSheetState extends State<_NewTaskSheet> {
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(10),
                 ),
               ),
               child: Text(_submitting ? 'Dispatching…' : 'Launch on Host'),

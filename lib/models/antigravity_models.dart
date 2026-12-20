@@ -208,6 +208,130 @@ class ChatMessage {
 }
 
 @immutable
+class SessionProgress {
+  const SessionProgress({
+    required this.phase,
+    required this.completedSteps,
+    required this.totalSteps,
+    this.isThinking = false,
+    this.activeTool = '',
+    this.tokensUsed = 0,
+    this.model = '',
+  });
+
+  final String phase;
+  final int completedSteps;
+  final int totalSteps;
+  final bool isThinking;
+  final String activeTool;
+  final int tokensUsed;
+  final String model;
+
+  factory SessionProgress.fromJson(Map<String, dynamic> json) =>
+      SessionProgress(
+        phase: (json['phase'] ?? 'Ready').toString(),
+        completedSteps: (json['completedSteps'] as num?)?.toInt() ?? 0,
+        totalSteps: (json['totalSteps'] as num?)?.toInt() ?? 0,
+        isThinking: json['isThinking'] == true,
+        activeTool: (json['activeTool'] ?? '').toString(),
+        tokensUsed: (json['tokensUsed'] as num?)?.toInt() ?? 0,
+        model: (json['model'] ?? '').toString(),
+      );
+}
+
+@immutable
+class SessionDetailPayload {
+  const SessionDetailPayload({
+    required this.threadId,
+    required this.activeConversationId,
+    required this.state,
+    required this.summary,
+    required this.messages,
+    required this.traces,
+    required this.tokensUsed,
+    this.progress,
+    this.title,
+  });
+
+  final String threadId;
+  final String activeConversationId;
+  final SessionRunState state;
+  final String summary;
+  final List<ChatMessage> messages;
+  final List<ToolTraceItem> traces;
+  final int tokensUsed;
+  final SessionProgress? progress;
+  final String? title;
+
+  factory SessionDetailPayload.fromJson(Map<String, dynamic> json) {
+    final conv = (json['conversation'] as Map<String, dynamic>?) ?? const {};
+    final ann = (conv['annotations'] as Map<String, dynamic>?) ?? const {};
+    final st = (conv['state'] as Map<String, dynamic>?) ?? const {};
+    final rawMsgs = (json['messages'] as List?) ?? const [];
+    final rawTraces = (json['traces'] as List?) ?? const [];
+    final progressJson = json['progress'] as Map<String, dynamic>?;
+
+    final messages = rawMsgs.whereType<Map<String, dynamic>>().map((m) {
+      final tsRaw = (m['timestamp'] ?? '').toString();
+      return ChatMessage(
+        id: (m['id'] ?? '').toString(),
+        role: (m['role'] ?? 'assistant').toString(),
+        text: (m['text'] ?? '').toString(),
+        timestamp: DateTime.tryParse(tsRaw) ?? DateTime.now(),
+        toolLabel: m['toolLabel']?.toString(),
+      );
+    }).toList();
+
+    final traces = rawTraces.whereType<Map<String, dynamic>>().map((t) {
+      return ToolTraceItem(
+        id: (t['id'] ?? '').toString(),
+        command: (t['command'] ?? '').toString(),
+        summary: (t['summary'] ?? '').toString(),
+        output: (t['output'] ?? '').toString(),
+        duration: Duration(
+          milliseconds: (t['durationMs'] as num?)?.toInt() ?? 0,
+        ),
+        succeeded: t['succeeded'] != false,
+      );
+    }).toList();
+
+    final fallbackId = (conv['id'] ?? '').toString();
+    final rawTitle = (ann['title'] ?? '').toString().trim();
+    return SessionDetailPayload(
+      threadId: (json['threadId'] ?? fallbackId).toString(),
+      activeConversationId:
+          (json['activeConversationId'] ?? fallbackId).toString(),
+      state: SessionRunStateX.fromApi((st['runState'] ?? '').toString()),
+      summary: (st['summary'] ?? '').toString(),
+      messages: messages,
+      traces: traces,
+      tokensUsed: (json['tokensUsed'] as num?)?.toInt() ?? 0,
+      progress: progressJson != null
+          ? SessionProgress.fromJson(progressJson)
+          : null,
+      title: rawTitle.isNotEmpty ? rawTitle : null,
+    );
+  }
+}
+
+@immutable
+class FollowUpResult {
+  const FollowUpResult({
+    required this.reply,
+    required this.status,
+    required this.threadId,
+    required this.activeConversationId,
+    this.archivedPrevious = false,
+  });
+
+  final String reply;
+  final String status;
+  final String threadId;
+  final String activeConversationId;
+  final bool archivedPrevious;
+}
+
+@immutable
 class RemoteSession {
   const RemoteSession({
     required this.id,
@@ -231,6 +355,9 @@ class RemoteSession {
     this.traces = const [],
     this.diffs = const [],
     this.messages = const [],
+    this.threadId,
+    this.activeConversationId,
+    this.progress,
   });
 
   final String id;
@@ -254,6 +381,9 @@ class RemoteSession {
   final List<ToolTraceItem> traces;
   final List<DiffCard> diffs;
   final List<ChatMessage> messages;
+  final String? threadId;
+  final String? activeConversationId;
+  final SessionProgress? progress;
 
   double get contextRatio =>
       tokenBudget <= 0 ? 0 : (tokensUsed / tokenBudget).clamp(0.0, 1.0);
@@ -265,6 +395,8 @@ class RemoteSession {
     SessionRunState? state,
     RiskTier? risk,
     DateTime? updatedAt,
+    Duration? elapsed,
+    int? tokensUsed,
     bool? pinned,
     bool? starred,
     bool? archived,
@@ -272,6 +404,9 @@ class RemoteSession {
     List<ToolTraceItem>? traces,
     List<DiffCard>? diffs,
     List<ChatMessage>? messages,
+    String? threadId,
+    String? activeConversationId,
+    SessionProgress? progress,
   }) {
     return RemoteSession(
       id: id,
@@ -284,8 +419,8 @@ class RemoteSession {
       risk: risk ?? this.risk,
       surface: surface,
       updatedAt: updatedAt ?? this.updatedAt,
-      elapsed: elapsed,
-      tokensUsed: tokensUsed,
+      elapsed: elapsed ?? this.elapsed,
+      tokensUsed: tokensUsed ?? this.tokensUsed,
       tokenBudget: tokenBudget,
       pinned: pinned ?? this.pinned,
       starred: starred ?? this.starred,
@@ -295,6 +430,9 @@ class RemoteSession {
       traces: traces ?? this.traces,
       diffs: diffs ?? this.diffs,
       messages: messages ?? this.messages,
+      threadId: threadId ?? this.threadId,
+      activeConversationId: activeConversationId ?? this.activeConversationId,
+      progress: progress ?? this.progress,
     );
   }
 
@@ -348,12 +486,14 @@ class RemoteSession {
       updatedAt: updatedAt,
       elapsed: DateTime.now().difference(updatedAt).abs(),
       tokensUsed: 0,
-      tokenBudget: 128000,
+      tokenBudget: 512000,
       pinned: annotations['pinned'] == true,
       starred: annotations['starred'] == true,
       archived: annotations['archived'] == true,
       tags: tags,
       traces: traces,
+      threadId: json['threadId']?.toString(),
+      activeConversationId: json['activeConversationId']?.toString(),
     );
   }
 }
@@ -501,4 +641,160 @@ class EmulatorStatus {
         .toList(),
     booted: json['booted'] == true,
   );
+}
+
+@immutable
+class QuotaWindow {
+  const QuotaWindow({
+    required this.usedTokens,
+    required this.limitTokens,
+    required this.remainingTokens,
+    required this.remainingPercent,
+    this.resetIn = '',
+  });
+
+  final int usedTokens;
+  final int limitTokens;
+  final int remainingTokens;
+  final double remainingPercent;
+  final String resetIn;
+
+  factory QuotaWindow.fromJson(Map<String, dynamic> json) => QuotaWindow(
+    usedTokens: (json['usedTokens'] as num?)?.toInt() ?? 0,
+    limitTokens: (json['limitTokens'] as num?)?.toInt() ?? 10000000,
+    remainingTokens: (json['remainingTokens'] as num?)?.toInt() ?? 10000000,
+    remainingPercent: (json['remainingPercent'] as num?)?.toDouble() ?? 100.0,
+    resetIn: (json['resetIn'] ?? '').toString(),
+  );
+}
+
+@immutable
+class ModelGroupUsage {
+  const ModelGroupUsage({
+    required this.id,
+    required this.label,
+    required this.weekly,
+    required this.fiveHour,
+  });
+
+  final String id;
+  final String label;
+  final QuotaWindow weekly;
+  final QuotaWindow fiveHour;
+
+  factory ModelGroupUsage.fromJson(Map<String, dynamic> json) =>
+      ModelGroupUsage(
+        id: (json['id'] ?? '').toString(),
+        label: (json['label'] ?? 'Models').toString(),
+        weekly: QuotaWindow.fromJson(
+          (json['weekly'] as Map<String, dynamic>?) ?? const {},
+        ),
+        fiveHour: QuotaWindow.fromJson(
+          (json['fiveHour'] as Map<String, dynamic>?) ?? const {},
+        ),
+      );
+}
+
+@immutable
+class ModelUsageItem {
+  const ModelUsageItem({
+    required this.id,
+    required this.label,
+    required this.tokens7d,
+    required this.tokens5h,
+    required this.steps,
+  });
+
+  final String id;
+  final String label;
+  final int tokens7d;
+  final int tokens5h;
+  final int steps;
+
+  factory ModelUsageItem.fromJson(Map<String, dynamic> json) => ModelUsageItem(
+    id: (json['id'] ?? '').toString(),
+    label: (json['label'] ?? 'Model').toString(),
+    tokens7d: (json['tokens7d'] as num?)?.toInt() ?? 0,
+    tokens5h: (json['tokens5h'] as num?)?.toInt() ?? 0,
+    steps: (json['steps'] as num?)?.toInt() ?? 0,
+  );
+}
+
+@immutable
+class AccountUsage {
+  const AccountUsage({
+    required this.accountName,
+    required this.hostName,
+    required this.mode,
+    required this.plan,
+    required this.activeModel,
+    required this.tokensUsedToday,
+    required this.tokenLimit,
+    required this.remainingTokens,
+    required this.remainingPercent,
+    required this.activeRuns,
+    required this.lsConfigured,
+    required this.quotaSource,
+    required this.updatedAt,
+    this.contextUsed = 0,
+    this.contextLimit = 512000,
+    this.contextPercent = 0.0,
+    this.groups = const [],
+    this.models = const [],
+  });
+
+  final String accountName;
+  final String hostName;
+  final String mode;
+  final String plan;
+  final String activeModel;
+  final int tokensUsedToday;
+  final int tokenLimit;
+  final int remainingTokens;
+  final double remainingPercent;
+  final int activeRuns;
+  final bool lsConfigured;
+  final String quotaSource;
+  final DateTime updatedAt;
+  final int contextUsed;
+  final int contextLimit;
+  final double contextPercent;
+  final List<ModelGroupUsage> groups;
+  final List<ModelUsageItem> models;
+
+  double get usedRatio =>
+      tokenLimit <= 0 ? 0.0 : (tokensUsedToday / tokenLimit).clamp(0.0, 1.0);
+
+  factory AccountUsage.fromJson(Map<String, dynamic> json) {
+    final rawGroups = (json['groups'] as List?) ?? const [];
+    final rawModels = (json['models'] as List?) ?? const [];
+    return AccountUsage(
+      accountName: (json['accountName'] ?? 'local@host').toString(),
+      hostName: (json['hostName'] ?? 'workstation').toString(),
+      mode: (json['mode'] ?? 'desktop').toString(),
+      plan: (json['plan'] ?? 'Local Antigravity').toString(),
+      activeModel: (json['activeModel'] ?? 'Default').toString(),
+      tokensUsedToday: (json['tokensUsedToday'] as num?)?.toInt() ?? 0,
+      tokenLimit: (json['tokenLimit'] as num?)?.toInt() ?? 10000000,
+      remainingTokens: (json['remainingTokens'] as num?)?.toInt() ?? 10000000,
+      remainingPercent: (json['remainingPercent'] as num?)?.toDouble() ?? 100.0,
+      activeRuns: (json['activeRuns'] as num?)?.toInt() ?? 0,
+      lsConfigured: json['lsConfigured'] == true,
+      quotaSource: (json['quotaSource'] ?? 'local-transcript').toString(),
+      updatedAt:
+          DateTime.tryParse((json['updatedAt'] ?? '').toString()) ??
+          DateTime.now(),
+      contextUsed: (json['contextUsed'] as num?)?.toInt() ?? 0,
+      contextLimit: (json['contextLimit'] as num?)?.toInt() ?? 512000,
+      contextPercent: (json['contextPercent'] as num?)?.toDouble() ?? 0.0,
+      groups: rawGroups
+          .whereType<Map<String, dynamic>>()
+          .map(ModelGroupUsage.fromJson)
+          .toList(),
+      models: rawModels
+          .whereType<Map<String, dynamic>>()
+          .map(ModelUsageItem.fromJson)
+          .toList(),
+    );
+  }
 }

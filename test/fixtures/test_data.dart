@@ -1,4 +1,4 @@
-import '../models/antigravity_models.dart';
+import 'package:antigravity_remote/models/antigravity_models.dart';
 
 class SimulatorData {
   static List<HostNode> initialHosts() => const [

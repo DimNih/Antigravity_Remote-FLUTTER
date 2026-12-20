@@ -3,8 +3,19 @@ import 'package:antigravity_remote/providers/remote_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'fixtures/test_data.dart';
+
+RemoteController _seededTestController() => RemoteController(
+  isPaired: true,
+  initialHosts: SimulatorData.initialHosts(),
+  initialSessions: SimulatorData.initialSessions(),
+  initialPreviews: SimulatorData.initialPreviews(),
+  initialProjects: SimulatorData.initialProjects(),
+  initialEmulatorStatus: SimulatorData.initialEmulatorStatus(),
+);
+
 void main() {
-  testWidgets('App starts on Pairing screen until user pairs or enters demo', (
+  testWidgets('App starts on Pairing screen with no Demo mode button', (
     WidgetTester tester,
   ) async {
     final controller = RemoteController();
@@ -15,21 +26,13 @@ void main() {
 
     expect(find.text('Antigravity'), findsOneWidget);
     expect(find.text('Connect'), findsOneWidget);
-    expect(find.text('Demo'), findsOneWidget);
-
-    final demoBtn = find.text('Demo');
-    await tester.ensureVisible(demoBtn);
-    await tester.tap(demoBtn);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-
-    expect(find.text('Live Previews'), findsOneWidget);
+    expect(find.text('Demo'), findsNothing);
   });
 
   testWidgets('Home dashboard displays bento stats, logo, and live previews', (
     WidgetTester tester,
   ) async {
-    final controller = RemoteController(startInDemo: true);
+    final controller = _seededTestController();
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(AntigravityRemoteApp(controller: controller));
@@ -50,7 +53,7 @@ void main() {
   testWidgets('Previews tab lists live servers and toggles emulator URL mode', (
     WidgetTester tester,
   ) async {
-    final controller = RemoteController(startInDemo: true);
+    final controller = _seededTestController();
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(AntigravityRemoteApp(controller: controller));
@@ -73,7 +76,7 @@ void main() {
   testWidgets('Sessions detail supports approve, trace expand, and live prompt chat', (
     WidgetTester tester,
   ) async {
-    final controller = RemoteController(startInDemo: true);
+    final controller = _seededTestController();
     controller.setConfirmCriticalActions(false);
     addTearDown(controller.dispose);
 
@@ -90,9 +93,22 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    // Verify roadmap & diffs & conversation are rendered
+    // Bottom-anchored chat opens straight at the latest message with Approve visible
+    expect(find.text('Approve'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'LIVE|REALTIME')), findsWidgets);
+    // Scroll upward (positive drag in reverse: true) to inspect roadmap & diffs
+    await tester.scrollUntilVisible(
+      find.text('PLAN-AHEAD ROADMAP'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('PLAN-AHEAD ROADMAP'), findsOneWidget);
-    expect(find.text('SEMANTIC DIFFS'), findsOneWidget);
+    // Scroll back down to bottom to tap Approve
+    await tester.scrollUntilVisible(
+      find.text('Approve'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Approve'), findsOneWidget);
 
     // Approve pending checkpoint
@@ -113,11 +129,15 @@ void main() {
       isTrue,
     );
 
-    // Wait for simulated Antigravity response + tool trace
-    await tester.pump(const Duration(milliseconds: 800));
-    final updated = controller.sessions.first;
+    // Wait past the 2-second realtime timer tick to ensure history is NOT wiped
+    await tester.pump(const Duration(milliseconds: 2100));
+    final stillThere = controller.sessions.first;
     expect(
-      updated.messages.any(
+      stillThere.messages.any((m) => m.text == 'Run unit tests and check coverage'),
+      isTrue,
+    );
+    expect(
+      stillThere.messages.any(
         (m) => m.role == 'assistant' && m.text.contains('Done processing'),
       ),
       isTrue,
@@ -127,7 +147,7 @@ void main() {
   testWidgets('Devices tab lists hosts and New Task flow creates session', (
     WidgetTester tester,
   ) async {
-    final controller = RemoteController(startInDemo: true);
+    final controller = _seededTestController();
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(AntigravityRemoteApp(controller: controller));

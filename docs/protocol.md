@@ -20,7 +20,7 @@ Antigravity's `ConversationService` and dev-server preview probes.
 ```json
 {
   "status": "ok",
-  "bridgeVersion": "0.1.0",
+  "bridgeVersion": "0.4.0",
   "hostName": "dimas-laptop",
   "platform": "linux",
   "mode": "desktop",
@@ -29,6 +29,10 @@ Antigravity's `ConversationService` and dev-server preview probes.
   "uptimeSec": 142
 }
 ```
+
+### `GET /api/account` &amp; `POST /api/account`
+
+Returns Google account label, plan (`Google AI Pro`), active model, `512K` context window, and `Weekly`/`5h` usage groups for **Gemini Models** and **Claude and GPT models**. `POST /api/account` persists account label, plan, and optional Desktop baseline calibration in `~/.gemini/antigravity/remote_account.json`, and subsequent reads continue tracking live token deltas and countdown timers automatically.
 
 ### `GET /api/conversations?pageSize=25&includeArchived=false`
 

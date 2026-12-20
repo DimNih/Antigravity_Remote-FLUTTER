@@ -231,14 +231,6 @@ class _PairingScreenState extends State<PairingScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  TextButton(
-                    onPressed: widget.controller.enterDemoMode,
-                    child: Text(
-                      'Demo',
-                      style: TextStyle(color: p.textMuted, fontSize: 12.5),
-                    ),
-                  ),
                 ],
               ),
             ),

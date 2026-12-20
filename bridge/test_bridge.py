@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import pathlib
+import tempfile
 import threading
 import unittest
 import urllib.error
@@ -74,6 +76,21 @@ class BridgeHttpTests(unittest.TestCase):
         self.assertEqual(status, 201)
         self.assertEqual(created["conversation"]["annotations"]["title"], "Verify mobile UI")
 
+    def test_account_usage_endpoint(self) -> None:
+        status, data = self._request("GET", "/api/account")
+        self.assertEqual(status, 200)
+        self.assertIn("accountName", data)
+        self.assertIn("tokensUsedToday", data)
+        self.assertIn("remainingTokens", data)
+        self.assertIn("remainingPercent", data)
+        self.assertIn("groups", data)
+        self.assertEqual(len(data["groups"]), 2)
+        self.assertIn("weekly", data["groups"][0])
+        self.assertIn("fiveHour", data["groups"][0])
+        self.assertEqual(data["contextLimit"], 512000)
+        self.assertGreaterEqual(data["remainingPercent"], 0.0)
+        self.assertLessEqual(data["remainingPercent"], 100.0)
+
     def test_previews_endpoint(self) -> None:
         status, data = self._request("GET", "/api/previews")
         self.assertEqual(status, 200)
@@ -89,7 +106,104 @@ class BridgeHttpTests(unittest.TestCase):
         )
         self.assertEqual(status, 200)
         self.assertEqual(data["status"], "queued")
+        self.assertEqual(data["threadId"], "demo-auth-refactor")
+        self.assertEqual(data["activeConversationId"], "demo-auth-refactor")
         self.assertIn("Run unit tests", data["reply"])
+
+        status, detail = self._request("GET", "/api/conversations/demo-auth-refactor")
+        self.assertEqual(status, 200)
+        self.assertTrue(any("Run unit tests" in m["text"] for m in detail["messages"]))
+        self.assertGreaterEqual(len(detail["traces"]), 1)
+        self.assertIn("phase", detail["progress"])
+        self.assertGreater(detail["tokensUsed"], 0)
+
+    def test_sse_events_streams_session_update(self) -> None:
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}/api/events?conversationId=demo-auth-refactor",
+            headers={"Authorization": f"Bearer {self.config.token}"},
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            self.assertEqual(resp.status, 200)
+            lines = []
+            for _ in range(8):
+                line = resp.readline().decode("utf-8")
+                lines.append(line)
+                if line.startswith("data:") and "demo-auth-refactor" in line:
+                    break
+            joined = "".join(lines)
+            self.assertIn("event: session_update", joined)
+            self.assertIn("progress", joined)
+
+    def test_transcript_parser_and_thread_store(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            conv_dir = pathlib.Path(tmp) / "brain" / "conv-1" / ".system_generated" / "logs"
+            conv_dir.mkdir(parents=True, exist_ok=True)
+            entries = [
+                {
+                    "type": "USER_INPUT",
+                    "step_index": 0,
+                    "created_at": "2026-12-20T10:00:00Z",
+                    "content": "<USER_REQUEST>\nFix login bug\n</USER_REQUEST>",
+                },
+                {
+                    "type": "PLANNER_RESPONSE",
+                    "step_index": 1,
+                    "created_at": "2026-12-20T10:00:02Z",
+                    "model": "Gemini",
+                    "input_tokens": 1000,
+                    "cache_read_tokens": 200,
+                    "output_tokens": 150,
+                    "tool_calls": [
+                        {"name": "read_file", "args": {"Path": "/repo/auth.py"}}
+                    ],
+                },
+                {
+                    "type": "GENERIC",
+                    "step_index": 2,
+                    "created_at": "2026-12-20T10:00:03Z",
+                    "content": "def login(): pass",
+                },
+                {
+                    "type": "PLANNER_RESPONSE",
+                    "step_index": 3,
+                    "created_at": "2026-12-20T10:00:05Z",
+                    "model": "Gemini",
+                    "input_tokens": 1200,
+                    "cache_read_tokens": 200,
+                    "output_tokens": 80,
+                    "content": "Found and fixed the login validation bug.",
+                },
+            ]
+            (conv_dir / "transcript.jsonl").write_text(
+                "\n".join(json.dumps(e) for e in entries),
+                encoding="utf-8",
+            )
+
+            parsed = ab.parse_transcript_data(tmp, "conv-1")
+            self.assertEqual(len(parsed["messages"]), 2)
+            self.assertEqual(parsed["messages"][0]["role"], "user")
+            self.assertEqual(parsed["messages"][0]["text"], "Fix login bug")
+            self.assertEqual(parsed["messages"][1]["role"], "assistant")
+            self.assertEqual(len(parsed["traces"]), 1)
+            self.assertEqual(parsed["traces"][0]["output"], "def login(): pass")
+            self.assertEqual(parsed["tokensUsed"], 1480)
+
+            prog = ab.build_progress_snapshot(parsed, "RUN_STATE_IDLE")
+            self.assertIn("Up to date", prog["phase"])
+
+            store = ab.ThreadStore(tmp)
+            rec = store.record_continuation("conv-1", "conv-2", title="Login fix", project_id="proj")
+            self.assertEqual(rec["rootId"], "conv-1")
+            self.assertEqual(rec["activeId"], "conv-2")
+            collapsed = store.collapse_conversations(
+                [
+                    {"id": "conv-1", "annotations": {"title": "Login fix"}},
+                    {"id": "conv-2", "annotations": {"title": "Login fix"}},
+                ]
+            )
+            self.assertEqual(len(collapsed), 1)
+            self.assertEqual(collapsed[0]["id"], "conv-2")
+            self.assertEqual(collapsed[0]["threadId"], "conv-1")
 
     def test_projects_and_emulator_endpoints(self) -> None:
         status, proj = self._request("GET", "/api/projects")

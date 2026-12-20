@@ -22,14 +22,16 @@ python3 bridge/antigravity_bridge.py --demo
 | Method | Path | Auth | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/health` | Public | Host metadata, surface mode, LS status |
-| `GET` | `/api/conversations` | Bearer | List conversations (`includeArchived`, `pageSize`, `projectId`) |
-| `GET` | `/api/conversations/<id>` | Bearer | Conversation state + parsed recent transcript steps |
+| `GET` | `/api/account` | Bearer | Google account label, plan, active model, `512K` context & `Weekly`/`5h` usage |
+| `POST` | `/api/account` | Bearer | Save Google account email, plan, and optional Desktop usage calibration |
+| `GET` | `/api/conversations` | Bearer | List conversations (`includeArchived`, `pageSize`, `projectId`), thread-collapsed |
+| `GET` | `/api/conversations/<id>` | Bearer | Unified thread history, tool traces, tokens, and live AI progress |
 | `POST` | `/api/conversations` | Bearer | Create a new conversation with optional initial prompt |
-| `POST` | `/api/conversations/<id>/prompt` | Bearer | Send an interactive follow-up prompt |
+| `POST` | `/api/conversations/<id>/prompt` | Bearer | Continue the same thread with context handoff & archive superseded continuation |
 | `PATCH` | `/api/conversations/<id>` | Bearer | Update title, pinned, starred, archived, or tags |
 | `DELETE` | `/api/conversations/<id>` | Bearer | Permanently delete a conversation |
 | `GET` | `/api/previews` | Bearer | Auto-scan running local dev servers (`3000`–`8888`) |
-| `GET` | `/api/events` | Bearer | Server-Sent Events (SSE) realtime telemetry stream |
+| `GET` | `/api/events` | Bearer | SSE realtime stream (`event: session_update` when `conversationId` is set) |
 | `GET` | `/api/projects` | Bearer | List desktop project folders in `--workspace-root` |
 | `POST` | `/api/projects/open` | Bearer | Open a project folder in Antigravity, VS Code, Cursor, or Files |
 | `GET` | `/api/emulator/status` | Bearer | List available AVDs and running `adb` emulator devices |
