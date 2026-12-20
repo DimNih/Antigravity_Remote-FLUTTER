@@ -106,16 +106,36 @@ class _PairingScreenState extends State<PairingScreen> {
                               children: [
                                 PulseDot(color: p.accent, size: 6),
                                 const SizedBox(width: 6),
-                                Text(
-                                  'Pair your Desktop or IDE first',
-                                  style: TextStyle(
-                                    color: p.textMuted,
-                                    fontSize: 12,
+                                Expanded(
+                                  child: Text(
+                                    'Pair your Desktop or IDE first',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: p.textMuted,
+                                      fontSize: 12,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
                           ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Toggle Theme',
+                        onPressed: () {
+                          final next = widget.controller.themeMode == ThemeMode.dark
+                              ? ThemeMode.light
+                              : ThemeMode.dark;
+                          widget.controller.setThemeMode(next);
+                        },
+                        icon: Icon(
+                          widget.controller.themeMode == ThemeMode.dark
+                              ? Icons.light_mode_outlined
+                              : Icons.dark_mode_outlined,
+                          color: p.textSecondary,
+                          size: 20,
                         ),
                       ),
                     ],

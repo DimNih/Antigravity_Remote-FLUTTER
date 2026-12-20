@@ -46,7 +46,7 @@ class RemoteController extends ChangeNotifier {
   String? _selectedSessionId;
   late bool _isPaired;
 
-  ThemeMode _themeMode = ThemeMode.dark;
+  ThemeMode _themeMode = ThemeMode.light;
   bool _isSyncing = false;
   bool _confirmCriticalActions = true;
   bool _useEmulatorUrls = false;

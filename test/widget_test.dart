@@ -41,10 +41,10 @@ void main() {
     expect(find.text('Live Previews'), findsOneWidget);
     expect(find.text('Run'), findsOneWidget);
 
-    // Toggle theme Dark -> Light
+    // Toggle theme Light -> Dark
     await tester.tap(find.byTooltip('Toggle Theme'));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(controller.themeMode, ThemeMode.light);
+    expect(controller.themeMode, ThemeMode.dark);
   });
 
   testWidgets('Previews tab lists live servers and toggles emulator URL mode', (

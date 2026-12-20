@@ -218,6 +218,7 @@ COMMON_DEV_PORTS: list[tuple[int, str]] = [
     (8000, "Python / FastAPI"),
     (8080, "Flutter Web / HTTP"),
     (8081, "Metro / React Native"),
+    (8082, "Web / PHP Portal"),
     (8888, "Notebook / Dev Server"),
 ]
 
